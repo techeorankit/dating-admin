@@ -33,6 +33,16 @@ export const APP_MODULES: string[] = [
   // Misc / configuration
   "Report Reason",
   "Report",
+  "Voice Room",
+  "User Role",
+  "Mall",
+  "SVIP & Nobility",
+  "Medal",
+  "Moment",
+  "Family",
+  "Announcement",
+  "Royal Settings",
+  "BD",
 
   // Admin management
   "Role",

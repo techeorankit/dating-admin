@@ -253,6 +253,11 @@ const Report = () => {
         return (
           <span className="text-capitalize fw-normal">
             {isExpanded ? reasonText : previewText}
+            {row?.evidenceImage && (
+              <a href={getImageUrl(row.evidenceImage)} target="_blank" rel="noreferrer" className="ms-2">
+                <img src={getImageUrl(row.evidenceImage)} alt="evidence" height={36} style={{ borderRadius: 4, verticalAlign: "middle" }} />
+              </a>
+            )}
             {reasonText.length > 60 && (
               <span
                 onClick={() => id && toggleReason(id)}

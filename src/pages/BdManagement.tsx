@@ -1,0 +1,177 @@
+import RootLayout from "@/component/layout/Layout";
+import Title from "@/extra/Title";
+import { usePermission } from "@/context/PermissionContext";
+import { apiInstanceFetch } from "@/utils/ApiInstance";
+import { setToast } from "@/utils/toastServices";
+import { useRouter } from "next/router";
+import React, { useCallback, useEffect, useState } from "react";
+
+const BdManagement = () => {
+  const router = useRouter();
+  const { can, canSee } = usePermission();
+  const [tab, setTab] = useState<"applications" | "agencies">("applications");
+  const [status, setStatus] = useState("pending");
+  const [apps, setApps] = useState<any[]>([]);
+  const [agencies, setAgencies] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+  const [assign, setAssign] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!canSee("BD")) router.push("/not-authorized");
+  }, [canSee, router]);
+
+  const loadApps = useCallback(async () => {
+    try {
+      const res = await apiInstanceFetch.get(`api/admin/royal/bd/applications?status=${status}&start=1&limit=50`);
+      if (res?.status) setApps(res.data || []);
+      else setToast("error", res?.message || "Could not load");
+    } catch (e: any) {
+      setToast("error", e?.message || "Could not load");
+    }
+  }, [status]);
+
+  const loadAgencies = useCallback(async () => {
+    try {
+      const res = await apiInstanceFetch.get(`api/admin/royal/bd/agencies?start=1&limit=50&search=${encodeURIComponent(search)}`);
+      if (res?.status) setAgencies(res.data || []);
+      else setToast("error", res?.message || "Could not load");
+    } catch (e: any) {
+      setToast("error", e?.message || "Could not load");
+    }
+  }, [search]);
+
+  useEffect(() => {
+    if (tab === "applications") loadApps();
+    else loadAgencies();
+  }, [tab, loadApps, loadAgencies]);
+
+  const decide = async (a: any, approve: boolean) => {
+    if (!window.confirm(`${approve ? "Approve" : "Reject"} ${a.user?.name || a.user?.uniqueId}?`)) return;
+    const res = await apiInstanceFetch.patch(`api/admin/royal/bd/decide?id=${a._id}`, { approve });
+    setToast(res?.status ? "success" : "error", res?.message || "Done");
+    loadApps();
+  };
+
+  const saveAssign = async (agency: any, remove = false) => {
+    const res = await apiInstanceFetch.patch("api/admin/royal/bd/assign", { agencyId: agency._id, bdUniqueId: remove ? "" : assign[agency._id] || "" });
+    setToast(res?.status ? "success" : "error", res?.message || "Done");
+    loadAgencies();
+  };
+
+  const editable = can("BD", "Edit");
+
+  return (
+    <div className="userPage">
+      <Title name="BD Management" />
+      <div className="d-flex gap-2 my-3">
+        <button className={`btn btn-sm ${tab === "applications" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setTab("applications")}>
+          Applications
+        </button>
+        <button className={`btn btn-sm ${tab === "agencies" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setTab("agencies")}>
+          Agencies → BD
+        </button>
+      </div>
+
+      {tab === "applications" ? (
+        <>
+          <div className="d-flex gap-2 mb-2">
+            {["pending", "approved", "rejected"].map((s) => (
+              <button key={s} className={`btn btn-sm ${status === s ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => setStatus(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+          <div className="table-responsive">
+            <table className="table align-middle">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Contact</th>
+                  <th>Message</th>
+                  <th>Applied</th>
+                  {editable && status === "pending" && <th>Action</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {apps.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="text-center text-muted py-4">
+                      No applications
+                    </td>
+                  </tr>
+                )}
+                {apps.map((a) => (
+                  <tr key={a._id}>
+                    <td>
+                      {a.user?.name || "-"} <span className="small text-muted">{a.user?.uniqueId}</span>
+                    </td>
+                    <td>{a.contact}</td>
+                    <td className="small" style={{ maxWidth: 320 }}>
+                      {a.message}
+                    </td>
+                    <td className="small">{new Date(a.createdAt).toLocaleString()}</td>
+                    {editable && status === "pending" && (
+                      <td className="text-nowrap">
+                        <button className="btn btn-sm btn-success me-1" onClick={() => decide(a, true)}>
+                          Approve
+                        </button>
+                        <button className="btn btn-sm btn-outline-danger" onClick={() => decide(a, false)}>
+                          Reject
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <>
+          <input className="form-control form-control-sm mb-2" style={{ maxWidth: 260 }} placeholder="Search agency name or code" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="table-responsive">
+            <table className="table align-middle">
+              <thead>
+                <tr>
+                  <th>Agency</th>
+                  <th>Current BD</th>
+                  {editable && <th>Assign BD (user ID)</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {agencies.map((a) => (
+                  <tr key={a._id}>
+                    <td>
+                      <div className="fw-semibold">{a.name}</div>
+                      <div className="small text-muted">{a.agencyCode}</div>
+                    </td>
+                    <td>{a.bd ? `${a.bd.name} (${a.bd.uniqueId})` : "—"}</td>
+                    {editable && (
+                      <td className="d-flex gap-2">
+                        <input className="form-control form-control-sm" style={{ maxWidth: 160 }} placeholder="BD user ID" value={assign[a._id] || ""} onChange={(e) => setAssign({ ...assign, [a._id]: e.target.value })} />
+                        <button className="btn btn-sm btn-primary" onClick={() => saveAssign(a)}>
+                          Assign
+                        </button>
+                        {a.bd && (
+                          <button className="btn btn-sm btn-outline-danger" onClick={() => saveAssign(a, true)}>
+                            Remove
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+BdManagement.getLayout = function getLayout(page: React.ReactNode) {
+  return <RootLayout>{page}</RootLayout>;
+};
+
+export default BdManagement;

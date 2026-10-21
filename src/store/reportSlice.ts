@@ -9,6 +9,8 @@ export interface UserHostReport {
   targetId: string;
   targetRole: string;
   reason: string;
+  category?: string;
+  evidenceImage?: string;
   status: number;
   proceedAt?: string | null;
   createdAt: string;
