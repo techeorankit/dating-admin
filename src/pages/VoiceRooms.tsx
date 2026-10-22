@@ -19,6 +19,7 @@ type VoiceRoomRow = {
   isActive: boolean;
   isSuspended: boolean;
   isPasswordProtected: boolean;
+  mode?: "audio" | "video";
   country?: string;
   createdAt: string;
 };
@@ -166,6 +167,7 @@ const VoiceRooms = () => {
               <tr key={r._id}>
                 <td>
                   <div className="fw-semibold">
+                    {r.mode === "video" ? <span className="badge bg-danger me-1">LIVE</span> : <span className="badge bg-secondary me-1">Party</span>}
                     {r.name} {r.isPasswordProtected && <i className="bi bi-lock-fill text-warning" title="Password protected" />}
                   </div>
                   <div className="small text-muted">
