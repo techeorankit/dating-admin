@@ -280,7 +280,7 @@ const Sidebar = () => {
       onClick: handleOnClick,
     },
     {
-      name: "Coin Sellers",
+      name: "Coin Resellers (Agent)",
       path: "/CoinSellers",
       module: "User Role",
       navIcon: "bi bi-shop",

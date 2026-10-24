@@ -4,118 +4,303 @@ import { usePermission } from "@/context/PermissionContext";
 import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
 import { getImageUrl } from "@/utils/getImageUrl";
+import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useState } from "react";
 
-type Seller = { _id: string; name?: string; image?: string; uniqueId?: string; specialId?: string; coin?: number; tradeCoins?: number; displayRoles?: string[] };
+type Row = {
+  _id: string | null;
+  user: { _id: string; name?: string; image?: string; uniqueId?: string; specialId?: string } | null;
+  type: "normal" | "super";
+  name: string;
+  parentAgency: string;
+  whatsapp: string;
+  discountRate: number;
+  commissionRate: number;
+  isActive: boolean;
+  hasLicence: boolean;
+  coin: number;
+  tradeCoins: number;
+  createdAt: string | null;
+};
 
-/** Coin sellers (role granted in Roles & Frames). Super sellers get a trade account the admin tops up here. */
+type Form = { uniqueId: string; type: "normal" | "super"; name: string; parentAgency: string; whatsapp: string; discountRate: string; commissionRate: string; initialStock: string };
+
+const EMPTY: Form = { uniqueId: "", type: "normal", name: "", parentAgency: "", whatsapp: "", discountRate: "0", commissionRate: "0", initialStock: "0" };
+
+const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+/**
+ * Coin resellers ("Agent"): issue a seller licence to a Dream ID, load its coin stock, pause or edit it.
+ * The seller sells from that stock in the app (Wallet → Coins Seller Management).
+ */
 const CoinSellers = () => {
   const router = useRouter();
   const { can, canSee } = usePermission();
-  const [rows, setRows] = useState<Seller[]>([]);
+  const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
-  const [amount, setAmount] = useState<Record<string, string>>({});
-  const [note, setNote] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState("");
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState<Form | null>(null); // add dialog
+  const [edit, setEdit] = useState<Row | null>(null); // edit dialog
+  const [stock, setStock] = useState<{ row: Row; amount: string; note: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!canSee("User Role")) router.push("/not-authorized");
   }, [canSee, router]);
 
-  const load = useCallback(() => {
+  const load = useCallback((q = "") => {
     setLoading(true);
     apiInstanceFetch
-      .get("api/admin/royal/seller/list")
-      .then((res: any) => (res?.status ? setRows(res.data || []) : setToast("error", res?.message || "Could not load sellers")))
-      .catch((e: any) => setToast("error", e?.message || "Could not load sellers"))
+      .get(`api/admin/royal/seller/list${q ? `?search=${encodeURIComponent(q)}` : ""}`)
+      .then((res: any) => (res?.status ? setRows(res.data || []) : setToast("error", res?.message || "Could not load resellers")))
+      .catch((e: any) => setToast("error", e?.message || "Could not load resellers"))
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => load(), [load]);
 
-  const adjust = async (s: Seller, sign: 1 | -1) => {
-    const value = Math.round(Number(amount[s._id] || 0));
-    if (!value || value < 0) return setToast("error", "Enter a positive amount");
-    if (!window.confirm(`${sign > 0 ? "Add" : "Remove"} ${value} trade coins ${sign > 0 ? "to" : "from"} ${s.name}?`)) return;
-    setBusy(s._id);
+  const editable = can("User Role", "Edit");
+  const creatable = can("User Role", "Create");
+
+  const register = async () => {
+    if (!form) return;
+    if (!form.uniqueId.trim()) return setToast("error", "Enter the user's Dream ID");
+    setBusy(true);
     try {
-      const res: any = await apiInstanceFetch.patch("api/admin/royal/seller/trade", { userId: s._id, amount: sign * value, note: note[s._id] || "" });
+      const res: any = await apiInstanceFetch.post("api/admin/royal/seller/register", {
+        ...form,
+        discountRate: Number(form.discountRate || 0),
+        commissionRate: Number(form.commissionRate || 0),
+        initialStock: Number(form.initialStock || 0),
+      });
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
-        setAmount({ ...amount, [s._id]: "" });
-        load();
+        setForm(null);
+        load(search.trim());
       }
     } catch (e: any) {
       setToast("error", e?.message || "Failed");
     } finally {
-      setBusy("");
+      setBusy(false);
     }
   };
 
-  const editable = can("User Role", "Edit");
+  const update = async (row: Row, fields: Record<string, unknown>) => {
+    if (!row._id) return setToast("error", "This seller has no licence yet. Use Add to issue one.");
+    setBusy(true);
+    try {
+      const res: any = await apiInstanceFetch.patch(`api/admin/royal/seller/update?id=${row._id}`, fields);
+      setToast(res?.status ? "success" : "error", res?.message || "Done");
+      if (res?.status) {
+        setEdit(null);
+        load(search.trim());
+      }
+    } catch (e: any) {
+      setToast("error", e?.message || "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const adjustStock = async (sign: 1 | -1) => {
+    if (!stock?.row.user) return;
+    const value = Math.round(Number(stock.amount || 0));
+    if (!value || value < 0) return setToast("error", "Enter a positive amount");
+    setBusy(true);
+    try {
+      const res: any = await apiInstanceFetch.patch("api/admin/royal/seller/trade", { userId: stock.row.user._id, amount: sign * value, note: stock.note });
+      setToast(res?.status ? "success" : "error", res?.message || "Done");
+      if (res?.status) {
+        setStock(null);
+        load(search.trim());
+      }
+    } catch (e: any) {
+      setToast("error", e?.message || "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportCsv = () => {
+    const head = ["Dream ID", "Nickname", "Seller name", "Account type", "Stock coins", "Balance", "WhatsApp", "Parent agency", "Discount %", "Commission %", "Active"];
+    const lines = rows.map((r) =>
+      [r.user?.specialId || r.user?.uniqueId, r.user?.name, r.name, r.type === "super" ? "Super" : "Supplier", r.tradeCoins, r.coin, r.whatsapp, r.parentAgency, r.discountRate, r.commissionRate, r.isActive ? "Yes" : "No"]
+        .map(csvCell)
+        .join(","),
+    );
+    const blob = new Blob(["﻿" + [head.map(csvCell).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `coin-resellers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const field = (label: string, value: string, onChange: (v: string) => void, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="mb-2">
+      <label className="form-label small fw-semibold mb-1">{label}</label>
+      <input className="form-control" style={{ borderRadius: 22 }} value={value} onChange={(e) => onChange(e.target.value)} {...props} />
+    </div>
+  );
 
   return (
     <div className="userPage">
-      <Title name="Coin Sellers" />
-      <p className="text-muted small">
-        Give users the <strong>Coin seller</strong> or <strong>Super coin seller</strong> role in Roles &amp; Frames. Sellers send coins to customers from their balance in the app
-        (Coins Seller Management); super sellers can also send from the trade account you fund here. Every change is recorded.
-      </p>
-      <div className="card p-3 shadow-sm">
-        {loading ? (
-          <div className="text-center p-4">Loading…</div>
-        ) : rows.length === 0 ? (
-          <div className="text-center p-4 text-muted">No coin sellers yet.</div>
-        ) : (
-          <table className="table table-sm align-middle">
-            <thead>
+      <Title name="Coin Resellers (Agent)" />
+
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <label className="fw-semibold small me-1">Dream ID</label>
+        <input className="form-control form-control-sm" style={{ width: 220 }} placeholder="Enter Dream ID" value={search} onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && load(search.trim())} />
+        <button className="btn btn-sm btn-info text-white" onClick={() => load(search.trim())}>
+          <i className="bi bi-search me-1" />Search
+        </button>
+        <button className="btn btn-sm btn-outline-secondary" onClick={() => { setSearch(""); load(); }}>
+          <i className="bi bi-arrow-clockwise me-1" />Reset
+        </button>
+      </div>
+
+      <div className="d-flex gap-2 mb-2">
+        {creatable && (
+          <button className="btn btn-sm btn-primary" onClick={() => setForm({ ...EMPTY })}>
+            <i className="bi bi-plus-lg me-1" />Add reseller
+          </button>
+        )}
+        <button className="btn btn-sm btn-warning text-white" onClick={exportCsv} disabled={!rows.length}>
+          <i className="bi bi-download me-1" />Export
+        </button>
+      </div>
+
+      <div className="card shadow-sm">
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0 text-center">
+            <thead className="table-light">
               <tr>
-                <th>Seller</th>
-                <th>Type</th>
-                <th>Balance</th>
-                <th>Trade account</th>
-                <th>Adjust trade coins</th>
+                <th>Dream ID</th>
+                <th>Nickname</th>
+                <th>Avatar</th>
+                <th>Account type</th>
+                <th>Stock coins</th>
+                <th>WhatsApp</th>
+                <th>Discount / Commission</th>
+                <th>Active</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((s) => {
-                const isSuper = (s.displayRoles || []).includes("super_coin_seller");
-                return (
-                  <tr key={s._id}>
+              {loading ? (
+                <tr><td colSpan={9} className="p-4">Loading…</td></tr>
+              ) : rows.length === 0 ? (
+                <tr><td colSpan={9} className="p-4 text-muted">No coin resellers yet. Use “Add reseller”.</td></tr>
+              ) : (
+                rows.map((r) => (
+                  <tr key={r._id || r.user?._id}>
+                    <td>{r.user?.specialId || r.user?.uniqueId}</td>
                     <td>
-                      <div className="d-flex align-items-center gap-2">
-                        {s.image ? <img src={getImageUrl(s.image)} alt="" width={32} height={32} style={{ borderRadius: "50%", objectFit: "cover" }} /> : null}
-                        <div>
-                          <div className="fw-semibold">{s.name}</div>
-                          <div className="small text-muted">ID {s.specialId || s.uniqueId}</div>
-                        </div>
+                      <div>{r.user?.name}</div>
+                      {r.name && r.name !== r.user?.name && <div className="small text-muted">{r.name}</div>}
+                      {r.parentAgency && <div className="small text-muted">Agency: {r.parentAgency}</div>}
+                    </td>
+                    <td>{r.user?.image ? <img src={getImageUrl(r.user.image)} alt="" width={32} height={32} style={{ objectFit: "cover", borderRadius: 4 }} /> : "—"}</td>
+                    <td>{r.type === "super" ? <span className="badge bg-warning text-dark">Super supplier</span> : <span className="badge bg-secondary">Supplier</span>}</td>
+                    <td className="fw-semibold">{(r.tradeCoins || 0).toLocaleString()}</td>
+                    <td>{r.whatsapp || "—"}</td>
+                    <td className="small">{r.discountRate}% / {r.commissionRate}%</td>
+                    <td>
+                      <div className="form-check form-switch d-inline-block">
+                        <input className="form-check-input" type="checkbox" role="switch" checked={r.isActive} disabled={!editable || busy || !r.hasLicence}
+                          title={r.hasLicence ? "" : "Issue a licence first"} onChange={(e) => update(r, { isActive: e.target.checked })} />
                       </div>
                     </td>
-                    <td>{isSuper ? <span className="badge bg-warning text-dark">Super</span> : <span className="badge bg-secondary">Normal</span>}</td>
-                    <td>{(s.coin || 0).toLocaleString()}</td>
-                    <td>{isSuper ? (s.tradeCoins || 0).toLocaleString() : "—"}</td>
                     <td>
-                      {isSuper && editable ? (
-                        <div className="d-flex gap-1 flex-wrap">
-                          <input className="form-control form-control-sm" style={{ width: 120 }} type="number" min={1} placeholder="Coins"
-                            value={amount[s._id] || ""} onChange={(e) => setAmount({ ...amount, [s._id]: e.target.value })} />
-                          <input className="form-control form-control-sm" style={{ width: 160 }} placeholder="Note (payment ref)"
-                            value={note[s._id] || ""} onChange={(e) => setNote({ ...note, [s._id]: e.target.value })} />
-                          <button className="btn btn-sm btn-success" disabled={busy === s._id} onClick={() => adjust(s, 1)}>Add</button>
-                          <button className="btn btn-sm btn-outline-danger" disabled={busy === s._id} onClick={() => adjust(s, -1)}>Remove</button>
-                        </div>
-                      ) : (
-                        <span className="small text-muted">{isSuper ? "View only" : "Uses own balance"}</span>
-                      )}
+                      <div className="d-flex gap-1 justify-content-center">
+                        {editable && r.hasLicence && <button className="btn btn-sm btn-outline-primary" onClick={() => setEdit({ ...r })}>Edit</button>}
+                        {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "" })}>Stock</button>}
+                      </div>
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
-        )}
+        </div>
+        <div className="p-2 small text-muted text-end">Total {rows.length}</div>
       </div>
+
+      {/* Register Official Coin Seller */}
+      <Dialog open={Boolean(form)} onClose={() => !busy && setForm(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 1 }}>
+          🪙 Register Official Coin Seller
+          <IconButton sx={{ ml: "auto" }} onClick={() => setForm(null)} aria-label="Close"><CloseIcon /></IconButton>
+        </DialogTitle>
+        {form && (
+          <DialogContent dividers>
+            {field("User Dream ID", form.uniqueId, (v) => setForm({ ...form, uniqueId: v }), { placeholder: "e.g. 1022259", inputMode: "numeric" })}
+            <div className="mb-2">
+              <label className="form-label small fw-semibold mb-1">Account type</label>
+              <select className="form-select" style={{ borderRadius: 22 }} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as Form["type"] })}>
+                <option value="normal">Supplier (coin seller)</option>
+                <option value="super">Super supplier (super coin seller)</option>
+              </select>
+            </div>
+            {field("Seller / Exchange Name", form.name, (v) => setForm({ ...form, name: v }), { placeholder: "e.g. Dubai Fast Pay Reseller", maxLength: 60 })}
+            {field("Parent Agency", form.parentAgency, (v) => setForm({ ...form, parentAgency: v }), { placeholder: "e.g. Royal Falcon Media", maxLength: 60 })}
+            {field("WhatsApp / Phone Number", form.whatsapp, (v) => setForm({ ...form, whatsapp: v }), { placeholder: "+971 50 1234567", maxLength: 30 })}
+            <div className="row g-2">
+              <div className="col-6">{field("Discount Rate (%)", form.discountRate, (v) => setForm({ ...form, discountRate: v }), { type: "number", min: 0, max: 100 })}</div>
+              <div className="col-6">{field("Commission (%)", form.commissionRate, (v) => setForm({ ...form, commissionRate: v }), { type: "number", min: 0, max: 100 })}</div>
+            </div>
+            {field("Initial Stock Coins", form.initialStock, (v) => setForm({ ...form, initialStock: v }), { type: "number", min: 0 })}
+            <button className="btn w-100 fw-bold mt-2" style={{ borderRadius: 22, background: "linear-gradient(90deg,#FF9800,#FFC107)", color: "#2b1a00" }} disabled={busy} onClick={register}>
+              {busy ? "Issuing…" : "Confirm & Issue Seller License"}
+            </button>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {/* Edit licence */}
+      <Dialog open={Boolean(edit)} onClose={() => !busy && setEdit(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>Edit reseller · {edit?.user?.uniqueId}</DialogTitle>
+        {edit && (
+          <DialogContent dividers>
+            <div className="mb-2">
+              <label className="form-label small fw-semibold mb-1">Account type</label>
+              <select className="form-select" style={{ borderRadius: 22 }} value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value as Row["type"] })}>
+                <option value="normal">Supplier</option>
+                <option value="super">Super supplier</option>
+              </select>
+            </div>
+            {field("Seller / Exchange Name", edit.name, (v) => setEdit({ ...edit, name: v }), { maxLength: 60 })}
+            {field("Parent Agency", edit.parentAgency, (v) => setEdit({ ...edit, parentAgency: v }), { maxLength: 60 })}
+            {field("WhatsApp / Phone Number", edit.whatsapp, (v) => setEdit({ ...edit, whatsapp: v }), { maxLength: 30 })}
+            <div className="row g-2">
+              <div className="col-6">{field("Discount Rate (%)", String(edit.discountRate), (v) => setEdit({ ...edit, discountRate: Number(v) }), { type: "number", min: 0, max: 100 })}</div>
+              <div className="col-6">{field("Commission (%)", String(edit.commissionRate), (v) => setEdit({ ...edit, commissionRate: Number(v) }), { type: "number", min: 0, max: 100 })}</div>
+            </div>
+            <button className="btn btn-primary w-100 mt-2" style={{ borderRadius: 22 }} disabled={busy}
+              onClick={() => update(edit, { type: edit.type, name: edit.name, parentAgency: edit.parentAgency, whatsapp: edit.whatsapp, discountRate: edit.discountRate, commissionRate: edit.commissionRate })}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {/* Stock top-up / take back */}
+      <Dialog open={Boolean(stock)} onClose={() => !busy && setStock(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>Seller stock · {stock?.row.user?.name}</DialogTitle>
+        {stock && (
+          <DialogContent dividers>
+            <p className="small text-muted mb-2">Current stock: <strong>{(stock.row.tradeCoins || 0).toLocaleString()}</strong> coins. The seller sends these to buyers in the app.</p>
+            {field("Coins", stock.amount, (v) => setStock({ ...stock, amount: v }), { type: "number", min: 1 })}
+            {field("Note (payment reference)", stock.note, (v) => setStock({ ...stock, note: v }), { maxLength: 200 })}
+            <div className="d-flex gap-2 mt-2">
+              <button className="btn btn-success flex-fill" disabled={busy} onClick={() => adjustStock(1)}>Add stock</button>
+              <button className="btn btn-outline-danger flex-fill" disabled={busy} onClick={() => adjustStock(-1)}>Take back</button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 };
