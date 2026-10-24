@@ -10,6 +10,10 @@ import React, { useEffect, useState } from "react";
 type Prize = { label: string; coins: number; weight: number };
 type CpReward = { rank: number; role: "recipient" | "originator"; items: string[]; days: number; coins: number };
 type ItemOption = { _id: string; name: string; image: string; category: string; isActive: boolean };
+type StarReward = { list: "giving" | "receiving"; rank: number; items: string[]; days: number; coins: number };
+type GiftOption = { _id: string; image: string; coin: number };
+
+const STAR_SLOTS: { list: "giving" | "receiving"; rank: number }[] = (["giving", "receiving"] as const).flatMap((list) => [1, 2, 3].map((rank) => ({ list, rank })));
 
 const CP_SLOTS: { rank: number; role: "recipient" | "originator" }[] = [1, 2, 3].flatMap((rank) => [
   { rank, role: "recipient" as const },
@@ -24,6 +28,8 @@ const NUMBER_FIELDS: { key: string; label: string; help?: string }[] = [
   { key: "cpInviteCoins", label: "Cost of a CP invitation (coins)", help: "0 = free" },
   { key: "bdCommissionPercent", label: "BD commission (%)", help: "Shown to BDs as an estimate; payouts are settled manually." },
   { key: "wheelDailySpins", label: "Free lucky-wheel spins per day" },
+  { key: "referralCoins", label: "Invite reward (coins per new user)", help: "Paid to the inviter when a new account enters their code." },
+  { key: "referralWindowDays", label: "Days a new user can enter an invite code" },
 ];
 
 const TEXT_FIELDS: { key: string; label: string; help?: string }[] = [
@@ -41,6 +47,9 @@ const RoyalSettings = () => {
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [cpRewards, setCpRewards] = useState<CpReward[]>([]);
   const [itemOptions, setItemOptions] = useState<ItemOption[]>([]);
+  const [starRewards, setStarRewards] = useState<StarReward[]>([]);
+  const [giftOptions, setGiftOptions] = useState<GiftOption[]>([]);
+  const [starGiftIds, setStarGiftIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -55,6 +64,14 @@ const RoyalSettings = () => {
           setForm(res.data || {});
           setPrizes(res.data?.wheelPrizes || []);
           setItemOptions(res.data?.cpItemOptions || []);
+          setGiftOptions(res.data?.giftOptions || []);
+          setStarGiftIds((res.data?.starGiftIds || []).map(String));
+          setStarRewards(
+            STAR_SLOTS.map((slot) => {
+              const r = (res.data?.starRewards || []).find((x: StarReward) => x.rank === slot.rank && x.list === slot.list);
+              return { ...slot, items: (r?.items || []).map(String), days: r?.days || 7, coins: r?.coins || 0 };
+            }),
+          );
           setCpRewards(
             CP_SLOTS.map((slot) => {
               const r = (res.data?.cpRewards || []).find((x: CpReward) => x.rank === slot.rank && x.role === slot.role);
@@ -72,7 +89,7 @@ const RoyalSettings = () => {
   const save = async () => {
     setSaving(true);
     try {
-      const body: Record<string, any> = { wheelEnabled: Boolean(form.wheelEnabled), wheelPrizes: prizes, cpRewards, cpRules: form.cpRules ?? "" };
+      const body: Record<string, any> = { wheelEnabled: Boolean(form.wheelEnabled), wheelPrizes: prizes, cpRewards, cpRules: form.cpRules ?? "", starRewards, starGiftIds, starRules: form.starRules ?? "" };
       for (const f of [...NUMBER_FIELDS, ...TEXT_FIELDS]) body[f.key] = form[f.key] ?? "";
       const res = await apiInstanceFetch.patch("api/admin/royal/settings", body);
       setToast(res?.status ? "success" : "error", res?.message || "Done");
@@ -215,6 +232,74 @@ const RoyalSettings = () => {
         </div>
         <label className="form-label small mt-3">CP Rank rules (shown in the app)</label>
         <textarea className="form-control" rows={4} disabled={!editable} value={form.cpRules ?? ""} onChange={(e) => setForm({ ...form, cpRules: e.target.value })} />
+      </div>
+
+      <div className="card p-3 shadow-sm mb-4">
+        <h6>Weekly Star</h6>
+        <p className="text-muted small mb-2">
+          Pick the two star gifts of the week (leave empty to rotate one cheap and one premium gift automatically). A change applies to the running week.
+          The top 3 senders (Gift giving) and receivers (Gift receiving) get these rewards every Monday.
+        </p>
+        <div className="d-flex flex-wrap gap-2 mb-3" style={{ maxHeight: 200, overflowY: "auto" }}>
+          {giftOptions.map((g) => {
+            const on = starGiftIds.includes(g._id);
+            return (
+              <button
+                type="button"
+                key={g._id}
+                disabled={!editable || (!on && starGiftIds.length >= 2)}
+                className={`btn btn-sm ${on ? "btn-primary" : "btn-outline-secondary"} d-flex align-items-center gap-1`}
+                onClick={() => setStarGiftIds(on ? starGiftIds.filter((i) => i !== g._id) : [...starGiftIds, g._id])}
+              >
+                {g.image && <img src={getImageUrl(g.image)} alt="" width={24} height={24} style={{ objectFit: "contain" }} />}
+                <span className="small">{g.coin} coins</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="row g-3">
+          {starRewards.map((r, idx) => (
+            <div className="col-12 col-lg-6" key={`${r.list}-${r.rank}`}>
+              <div className="border rounded p-2 h-100">
+                <div className="fw-semibold mb-2">
+                  TOP{r.rank} · {r.list === "giving" ? "Gift giving" : "Gift receiving"}
+                </div>
+                <div className="d-flex flex-wrap gap-2 mb-2" style={{ maxHeight: 180, overflowY: "auto" }}>
+                  {itemOptions.map((o) => {
+                    const on = r.items.includes(o._id);
+                    return (
+                      <button
+                        type="button"
+                        key={o._id}
+                        disabled={!editable}
+                        title={`${o.name} (${o.category})`}
+                        className={`btn btn-sm ${on ? "btn-primary" : "btn-outline-secondary"} d-flex align-items-center gap-1`}
+                        onClick={() => setStarRewards(starRewards.map((x, j) => (j === idx ? { ...x, items: on ? x.items.filter((i) => i !== o._id) : [...x.items, o._id] } : x)))}
+                      >
+                        {o.image && <img src={getImageUrl(o.image)} alt="" width={22} height={22} style={{ objectFit: "contain" }} />}
+                        <span className="small">{o.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="d-flex gap-2">
+                  <label className="small">
+                    Days
+                    <input className="form-control form-control-sm" type="number" min={1} max={365} disabled={!editable} value={r.days}
+                      onChange={(e) => setStarRewards(starRewards.map((x, j) => (j === idx ? { ...x, days: Number(e.target.value) } : x)))} />
+                  </label>
+                  <label className="small">
+                    Coins
+                    <input className="form-control form-control-sm" type="number" min={0} disabled={!editable} value={r.coins}
+                      onChange={(e) => setStarRewards(starRewards.map((x, j) => (j === idx ? { ...x, coins: Number(e.target.value) } : x)))} />
+                  </label>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <label className="form-label small mt-3">Weekly Star rules (shown in the app)</label>
+        <textarea className="form-control" rows={4} disabled={!editable} value={form.starRules ?? ""} onChange={(e) => setForm({ ...form, starRules: e.target.value })} />
       </div>
 
       {editable && (

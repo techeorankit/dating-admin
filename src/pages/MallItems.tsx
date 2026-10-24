@@ -6,7 +6,7 @@ import { getImageUrl } from "@/utils/getImageUrl";
 import { useRouter } from "next/router";
 import React, { useEffect } from "react";
 
-const CATEGORIES = ["frame", "vehicle", "entry", "bubble", "headwear"];
+const CATEGORIES = ["frame", "vehicle", "entry", "bubble", "headwear", "special_id"];
 
 const MallItems = () => {
   const router = useRouter();
@@ -18,7 +18,7 @@ const MallItems = () => {
   return (
     <div className="userPage">
       <Title name="Mall Items" />
-      <p className="text-muted small">Avatar frames, vehicles, entry effects, chat bubbles and headwear users can buy with coins (for themselves or as a gift). Prices are per period.</p>
+      <p className="text-muted small">Avatar frames, vehicles, entry effects, chat bubbles, headwear and special IDs (the item name is the ID, e.g. 888888) users can buy with coins (for themselves or as a gift). Prices are per period.</p>
       <CatalogueManager
         endpoint="api/admin/royal/storeItem"
         entityName="item"
