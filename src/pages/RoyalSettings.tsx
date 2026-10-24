@@ -3,10 +3,18 @@ import Title from "@/extra/Title";
 import { usePermission } from "@/context/PermissionContext";
 import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
+import { getImageUrl } from "@/utils/getImageUrl";
 import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
 
 type Prize = { label: string; coins: number; weight: number };
+type CpReward = { rank: number; role: "recipient" | "originator"; items: string[]; days: number; coins: number };
+type ItemOption = { _id: string; name: string; image: string; category: string; isActive: boolean };
+
+const CP_SLOTS: { rank: number; role: "recipient" | "originator" }[] = [1, 2, 3].flatMap((rank) => [
+  { rank, role: "recipient" as const },
+  { rank, role: "originator" as const },
+]);
 
 const NUMBER_FIELDS: { key: string; label: string; help?: string }[] = [
   { key: "giftDiamondPercent", label: "Diamonds for gift receivers (%)", help: "Non-host users receive this % of a voice-room gift's value as diamonds." },
@@ -31,6 +39,8 @@ const RoyalSettings = () => {
   const { can, canSee } = usePermission();
   const [form, setForm] = useState<Record<string, any>>({});
   const [prizes, setPrizes] = useState<Prize[]>([]);
+  const [cpRewards, setCpRewards] = useState<CpReward[]>([]);
+  const [itemOptions, setItemOptions] = useState<ItemOption[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -44,6 +54,13 @@ const RoyalSettings = () => {
         if (res?.status) {
           setForm(res.data || {});
           setPrizes(res.data?.wheelPrizes || []);
+          setItemOptions(res.data?.cpItemOptions || []);
+          setCpRewards(
+            CP_SLOTS.map((slot) => {
+              const r = (res.data?.cpRewards || []).find((x: CpReward) => x.rank === slot.rank && x.role === slot.role);
+              return { ...slot, items: (r?.items || []).map(String), days: r?.days || 7, coins: r?.coins || 0 };
+            }),
+          );
         } else setToast("error", res?.message || "Could not load settings");
       })
       .catch((e: any) => setToast("error", e?.message || "Could not load settings"));
@@ -55,7 +72,7 @@ const RoyalSettings = () => {
   const save = async () => {
     setSaving(true);
     try {
-      const body: Record<string, any> = { wheelEnabled: Boolean(form.wheelEnabled), wheelPrizes: prizes };
+      const body: Record<string, any> = { wheelEnabled: Boolean(form.wheelEnabled), wheelPrizes: prizes, cpRewards, cpRules: form.cpRules ?? "" };
       for (const f of [...NUMBER_FIELDS, ...TEXT_FIELDS]) body[f.key] = form[f.key] ?? "";
       const res = await apiInstanceFetch.patch("api/admin/royal/settings", body);
       setToast(res?.status ? "success" : "error", res?.message || "Done");
@@ -147,6 +164,57 @@ const RoyalSettings = () => {
             + Add prize
           </button>
         )}
+      </div>
+
+      <div className="card p-3 shadow-sm mb-4">
+        <h6>CP weekly rewards</h6>
+        <p className="text-muted small mb-2">
+          Every Monday the top 3 couples of the past week receive these automatically. Recipient = the partner who accepted the CP, originator = the one who invited.
+          Items go to the Bag for the given number of days.
+        </p>
+        <div className="row g-3">
+          {cpRewards.map((r, idx) => (
+            <div className="col-12 col-lg-6" key={`${r.rank}-${r.role}`}>
+              <div className="border rounded p-2 h-100">
+                <div className="fw-semibold mb-2">
+                  TOP{r.rank} · {r.role === "recipient" ? "Recipient" : "Originator"}
+                </div>
+                <div className="d-flex flex-wrap gap-2 mb-2" style={{ maxHeight: 180, overflowY: "auto" }}>
+                  {itemOptions.map((o) => {
+                    const on = r.items.includes(o._id);
+                    return (
+                      <button
+                        type="button"
+                        key={o._id}
+                        disabled={!editable}
+                        title={`${o.name} (${o.category}${o.isActive ? "" : ", reward only"})`}
+                        className={`btn btn-sm ${on ? "btn-primary" : "btn-outline-secondary"} d-flex align-items-center gap-1`}
+                        onClick={() => setCpRewards(cpRewards.map((x, j) => (j === idx ? { ...x, items: on ? x.items.filter((i) => i !== o._id) : [...x.items, o._id] } : x)))}
+                      >
+                        {o.image && <img src={getImageUrl(o.image)} alt="" width={22} height={22} style={{ objectFit: "contain" }} />}
+                        <span className="small">{o.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="d-flex gap-2">
+                  <label className="small">
+                    Days
+                    <input className="form-control form-control-sm" type="number" min={1} max={365} disabled={!editable} value={r.days}
+                      onChange={(e) => setCpRewards(cpRewards.map((x, j) => (j === idx ? { ...x, days: Number(e.target.value) } : x)))} />
+                  </label>
+                  <label className="small">
+                    Coins
+                    <input className="form-control form-control-sm" type="number" min={0} disabled={!editable} value={r.coins}
+                      onChange={(e) => setCpRewards(cpRewards.map((x, j) => (j === idx ? { ...x, coins: Number(e.target.value) } : x)))} />
+                  </label>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <label className="form-label small mt-3">CP Rank rules (shown in the app)</label>
+        <textarea className="form-control" rows={4} disabled={!editable} value={form.cpRules ?? ""} onChange={(e) => setForm({ ...form, cpRules: e.target.value })} />
       </div>
 
       {editable && (
