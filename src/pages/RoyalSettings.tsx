@@ -27,6 +27,8 @@ const NUMBER_FIELDS: { key: string; label: string; help?: string }[] = [
   { key: "familyCreateCoins", label: "Cost to create a family (coins)", help: "0 = free" },
   { key: "cpInviteCoins", label: "Cost of a CP invitation (coins)", help: "0 = free" },
   { key: "bdCommissionPercent", label: "BD commission (%)", help: "Shown to BDs as an estimate; payouts are settled manually." },
+  { key: "bdAgencyCommission", label: "Commission of agencies BDs open in the app (%)" },
+  { key: "bdAgencyMinMembers", label: "Member IDs needed to open an agency", help: "BD Center form minimum (default 3)." },
   { key: "wheelDailySpins", label: "Free lucky-wheel spins per day" },
   { key: "referralCoins", label: "Invite reward (coins per new user)", help: "Paid to the inviter when a new account enters their code." },
   { key: "referralWindowDays", label: "Days a new user can enter an invite code" },
