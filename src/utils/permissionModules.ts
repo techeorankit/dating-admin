@@ -59,7 +59,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
     id: "royal",
     title: "ROYAL & COMMUNITY",
     modules: [
-      { module: "Voice Room", label: "Voice Rooms", description: "Live voice rooms" },
+      { module: "Voice Room", label: "Room list", description: "Rooms: ban, hide, pin, recommend, revise, mics, gifts, chat" },
       { module: "User Role", label: "Roles & Frames", description: "Give users special roles and frames" },
       { module: "Mall", label: "Mall Items", description: "Mall items and special IDs" },
       { module: "SVIP & Nobility", label: "SVIP & Nobility", description: "SVIP and nobility tiers" },

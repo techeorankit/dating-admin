@@ -273,7 +273,7 @@ const Sidebar = () => {
       onClick: handleOnClick,
     },
     {
-      name: "Voice Rooms",
+      name: "Room list",
       path: "/VoiceRooms",
       module: "Voice Room",
       navIcon: "bi bi-mic-fill",

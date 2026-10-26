@@ -19,6 +19,7 @@ type Row = {
   discountRate: number;
   commissionRate: number;
   isActive: boolean;
+  listed?: boolean; // shown in the app's Coins Seller List
   hasLicence: boolean;
   balanceEnabled: boolean;
   tradeEnabled: boolean;
@@ -239,14 +240,15 @@ const CoinSellers = () => {
                 <th>WhatsApp</th>
                 <th>Discount / Commission</th>
                 <th>Active</th>
+                <th title="Shown in the app's Coins Seller List">Seller List</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} className="p-4">Loading…</td></tr>
+                <tr><td colSpan={10} className="p-4">Loading…</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={9} className="p-4 text-muted">No coin resellers yet. Use “Add reseller”.</td></tr>
+                <tr><td colSpan={10} className="p-4 text-muted">No coin resellers yet. Use “Add reseller”.</td></tr>
               ) : (
                 rows.map((r) => (
                   <tr key={r._id || r.user?._id}>
@@ -272,6 +274,15 @@ const CoinSellers = () => {
                           onChange={(e) => update(r, { isActive: e.target.checked })} aria-label="Active / Inactive" />
                       </div>
                       <div className={`small fw-semibold ${r.isActive ? "text-success" : "text-danger"}`}>{r.isActive ? "Active" : "Inactive"}</div>
+                    </td>
+                    <td>
+                      <div className="form-check form-switch d-inline-block mb-0" title="Shown in the app's Coins Seller List. Off: hidden from the list, the seller can still sell.">
+                        <input className="form-check-input" type="checkbox" role="switch" checked={r.listed !== false} disabled={!editable || busy || !r.isActive}
+                          onChange={(e) => update(r, { listed: e.target.checked })} aria-label="Show in Coins Seller List" />
+                      </div>
+                      <div className={`small fw-semibold ${r.isActive && r.listed !== false ? "text-success" : "text-muted"}`}>
+                        {!r.isActive ? "Hidden (inactive)" : r.listed !== false ? "Shown" : "Hidden"}
+                      </div>
                     </td>
                     <td>
                       <div className="d-flex gap-1 justify-content-center">
