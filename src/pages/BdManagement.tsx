@@ -111,10 +111,148 @@ const AgencyApplications = ({ editable }: { editable: boolean }) => {
   );
 };
 
+/** BDs and BD leaders: add one by Dream ID, see their agencies, remove the role. */
+const BdList = ({ editable }: { editable: boolean }) => {
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState({ uniqueId: "", role: "bd", days: "", note: "" });
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async (q = "") => {
+    setLoading(true);
+    try {
+      const res = await apiInstanceFetch.get(`api/admin/royal/bd/list${q ? `?search=${encodeURIComponent(q)}` : ""}`);
+      if (res?.status) setRows(res.data || []);
+      else setToast("error", res?.message || "Could not load");
+    } catch (e: any) {
+      setToast("error", e?.message || "Could not load");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const add = async () => {
+    if (!form.uniqueId.trim()) return setToast("error", "Enter the user's Dream ID");
+    setBusy(true);
+    try {
+      const res = await apiInstanceFetch.post("api/admin/royal/bd/add", {
+        uniqueId: form.uniqueId.trim(),
+        role: form.role,
+        days: form.days.trim() === "" ? undefined : Number(form.days),
+        note: form.note.trim(),
+      });
+      setToast(res?.status ? "success" : "error", res?.message || "Done");
+      if (res?.status) {
+        setForm({ uniqueId: "", role: "bd", days: "", note: "" });
+        load(search.trim());
+      }
+    } catch (e: any) {
+      setToast("error", e?.message || "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (r: any) => {
+    if (!window.confirm(`Remove ${r.user?.name || r.user?.uniqueId} as ${r.role === "bd_leader" ? "BD Leader" : "BD"}? Their agencies stay as they are.`)) return;
+    const res = await apiInstanceFetch.patch("api/admin/royal/bd/remove", { userId: r.user?._id });
+    setToast(res?.status ? "success" : "error", res?.message || "Done");
+    load(search.trim());
+  };
+
+  return (
+    <>
+      {editable && (
+        <div className="card p-3 shadow-sm mb-3">
+          <h6 className="mb-2">Add BD</h6>
+          <div className="row g-2 align-items-end">
+            <div className="col-12 col-md-3">
+              <label className="form-label small mb-1">User Dream ID</label>
+              <input className="form-control" placeholder="e.g. 1022259" value={form.uniqueId} onChange={(e) => setForm({ ...form, uniqueId: e.target.value })} />
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="form-label small mb-1">Role</label>
+              <select className="form-select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                <option value="bd">BD</option>
+                <option value="bd_leader">BD Leader</option>
+              </select>
+            </div>
+            <div className="col-6 col-md-2">
+              <label className="form-label small mb-1">Days (empty = permanent)</label>
+              <input className="form-control" type="number" min={1} max={3650} value={form.days} onChange={(e) => setForm({ ...form, days: e.target.value })} />
+            </div>
+            <div className="col-12 col-md-3">
+              <label className="form-label small mb-1">Note</label>
+              <input className="form-control" maxLength={200} placeholder="Optional" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+            </div>
+            <div className="col-12 col-md-2">
+              <button className="btn btn-primary w-100" disabled={busy} onClick={add}>
+                {busy ? "Adding…" : "Add BD"}
+              </button>
+            </div>
+          </div>
+          <div className="form-text">The user sees BD Record in BD Centre and can open agencies from the app. Choosing the other role switches it.</div>
+        </div>
+      )}
+
+      <div className="d-flex gap-2 mb-2">
+        <input className="form-control form-control-sm" style={{ maxWidth: 220 }} placeholder="Search Dream ID" value={search} onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && load(search.trim())} />
+        <button className="btn btn-sm btn-outline-secondary" onClick={() => load(search.trim())}>Search</button>
+        <button className="btn btn-sm btn-outline-secondary" onClick={() => { setSearch(""); load(); }}>Reset</button>
+      </div>
+      <div className="table-responsive">
+        <table className="table align-middle">
+          <thead>
+            <tr>
+              <th>BD</th>
+              <th>Role</th>
+              <th>Agencies</th>
+              <th>Hosts</th>
+              <th>Host coins (this month)</th>
+              {editable && <th>Action</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6} className="text-center py-4">Loading…</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={6} className="text-center text-muted py-4">No BDs yet</td></tr>
+            ) : (
+              rows.map((r) => (
+                <tr key={r.user?._id}>
+                  <td>
+                    <div className="fw-semibold">{r.user?.name || "-"} {r.isBlock && <span className="badge bg-danger ms-1">Blocked</span>}</div>
+                    <div className="small text-muted">ID {r.user?.specialId || r.user?.uniqueId}</div>
+                  </td>
+                  <td>{r.role === "bd_leader" ? <span className="badge bg-warning text-dark">BD Leader</span> : <span className="badge bg-primary">BD</span>}</td>
+                  <td>{r.agencies}</td>
+                  <td>{r.hosts}</td>
+                  <td>{(r.monthHostCoins || 0).toLocaleString()}</td>
+                  {editable && (
+                    <td>
+                      <button className="btn btn-sm btn-outline-danger" onClick={() => remove(r)}>Remove</button>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+};
+
 const BdManagement = () => {
   const router = useRouter();
   const { can, canSee } = usePermission();
-  const [tab, setTab] = useState<"applications" | "agencies" | "agencyApps">("applications");
+  const [tab, setTab] = useState<"bds" | "applications" | "agencies" | "agencyApps">("bds");
   const [status, setStatus] = useState("pending");
   const [apps, setApps] = useState<any[]>([]);
   const [agencies, setAgencies] = useState<any[]>([]);
@@ -168,9 +306,12 @@ const BdManagement = () => {
   return (
     <div className="userPage">
       <Title name="BD Management" />
-      <div className="d-flex gap-2 my-3">
+      <div className="d-flex gap-2 my-3 flex-wrap">
+        <button className={`btn btn-sm ${tab === "bds" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setTab("bds")}>
+          BDs
+        </button>
         <button className={`btn btn-sm ${tab === "applications" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setTab("applications")}>
-          Applications
+          BD applications
         </button>
         <button className={`btn btn-sm ${tab === "agencies" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setTab("agencies")}>
           Agencies → BD
@@ -180,7 +321,9 @@ const BdManagement = () => {
         </button>
       </div>
 
-      {tab === "agencyApps" ? (
+      {tab === "bds" ? (
+        <BdList editable={editable} />
+      ) : tab === "agencyApps" ? (
         <AgencyApplications editable={editable} />
       ) : tab === "applications" ? (
         <>
