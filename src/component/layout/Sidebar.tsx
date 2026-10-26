@@ -139,6 +139,13 @@ const Sidebar = () => {
       navSVG: <UserIcon />,
       onClick: handleOnClick,
     },
+    {
+      name: "Ban Management",
+      path: "/BanManagement",
+      module: "Ban",
+      navIcon: "bi bi-lock-fill",
+      onClick: handleOnClick,
+    },
   ];
 
   const giftAndRewards = [

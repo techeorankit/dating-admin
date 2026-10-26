@@ -13,7 +13,10 @@ export const MODULE_SECTIONS: ModuleSection[] = [
   {
     id: "general",
     title: "GENERAL",
-    modules: [{ module: "User", label: "User", description: "Users, their coins, history and notifications" }],
+    modules: [
+      { module: "User", label: "User", description: "Users, coins, edit profile & country, reset data, history" },
+      { module: "Ban", label: "Ban Management", description: "Account, device and IP bans: new, revise, unlock" },
+    ],
   },
   {
     id: "host-agency",

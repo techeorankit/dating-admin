@@ -31,11 +31,13 @@ import { getImageUrl } from "@/utils/getImageUrl";
 import { formatCoins } from "@/utils/number";
 import { usePermission } from "@/context/PermissionContext";
 import TableActionIcons from "@/component/common/TableActionIcons";
+import UserManageDialog from "@/component/user/UserManageDialog";
 import {
   IconBell,
   IconEdit,
   IconHistory,
   IconInfoCircle,
+  IconSettings,
 } from "@tabler/icons-react";
 
 interface SuggestedServiceData {
@@ -77,6 +79,16 @@ const User = (props: any) => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [countryFilter, setCountryFilter] = useState<string>("");
+  const [manageUser, setManageUser] = useState<any | null>(null); // Manage dialog
+  const [reloadKey, setReloadKey] = useState(0); // bumped after an edit / reset / ban
+
+  //after a reload, show the fresh row (coins, block state) in the open Manage dialog
+  useEffect(() => {
+    if (!manageUser) return;
+    const fresh = (user || []).find((u: any) => u?._id === manageUser._id);
+    if (fresh && fresh !== manageUser) setManageUser(fresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const handleChangePage = (event: any, newPage: any) => {
     setPage(newPage);
@@ -130,7 +142,7 @@ const User = (props: any) => {
       ...payloadFilters,
     };
     dispatch(getRealOrFakeUser(payload));
-  }, [page, rowsPerPage, startDate, endDate, search, statusFilter, countryFilter, dispatch]);
+  }, [page, rowsPerPage, startDate, endDate, search, statusFilter, countryFilter, reloadKey, dispatch]);
 
   useEffect(() => {
     if (!canSee("User")) {
@@ -523,6 +535,30 @@ const User = (props: any) => {
 
 
 
+    ...(can("User", "Edit") || can("Ban", "Create")
+      ? [
+        {
+          Header: "Manage",
+          Cell: ({ row }: { row: any }) => (
+            <TableActionIcons
+              size={22}
+              gap={8}
+              actions={[
+                {
+                  id: "manage",
+                  label: "Manage",
+                  title: "Edit profile & country, coins, reset data, ban",
+                  icon: IconSettings,
+                  color: "#6366f1",
+                  onClick: () => setManageUser(row),
+                },
+              ]}
+            />
+          ),
+        },
+      ]
+      : []),
+
     {
       Header: "Edit Coin",
       Cell: ({ row }: { row: SuggestedServiceData }) => (
@@ -549,6 +585,13 @@ const User = (props: any) => {
     <div className="mainCategory">
       {dialogueType == "notification" && <NotificationDialog />}
       {dialogueType === "Coin" && <CoinUpdateDialog />}
+      <UserManageDialog
+        user={manageUser}
+        canEdit={can("User", "Edit")}
+        canBan={can("Ban", "Create")}
+        onClose={() => setManageUser(null)}
+        onChanged={() => setReloadKey((k) => k + 1)}
+      />
       <Title
         name="User Table"
         description="Manage users, review profiles, and control account status from one place."
