@@ -50,6 +50,7 @@ const CoinSellers = () => {
   const [edit, setEdit] = useState<Row | null>(null); // edit dialog
   const [stock, setStock] = useState<{ row: Row; amount: string; note: string; account: "balance" | "trade" } | null>(null);
   // Reset dialog: "reset" sets the chosen account(s) to 0, "delete" removes an amount from one account
+  const [remove, setRemove] = useState<Row | null>(null); // delete seller confirm
   const [reset, setReset] = useState<{ row: Row; mode: "reset" | "delete"; account: ResetAccount; amount: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -70,6 +71,7 @@ const CoinSellers = () => {
 
   const editable = can("Coin Seller", "Edit");
   const creatable = can("Coin Seller", "Create");
+  const deletable = can("Coin Seller", "Delete");
 
   const register = async () => {
     if (!form) return;
@@ -124,6 +126,23 @@ const CoinSellers = () => {
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
         setStock(null);
+        load(search.trim());
+      }
+    } catch (e: any) {
+      setToast("error", e?.message || "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteSeller = async () => {
+    if (!remove?.user) return;
+    setBusy(true);
+    try {
+      const res: any = await apiInstanceFetch.delete(`api/admin/royal/seller/delete?userId=${remove.user._id}`);
+      setToast(res?.status ? "success" : "error", res?.message || "Done");
+      if (res?.status) {
+        setRemove(null);
         load(search.trim());
       }
     } catch (e: any) {
@@ -216,8 +235,6 @@ const CoinSellers = () => {
                 <th>Nickname</th>
                 <th>Avatar</th>
                 <th>Account type</th>
-                <th>Balance</th>
-                <th>Trade Account</th>
                 <th title="Balance + Trade Account (only the switched-on ones); this is what the app shows">Total Balance</th>
                 <th>WhatsApp</th>
                 <th>Discount / Commission</th>
@@ -227,9 +244,9 @@ const CoinSellers = () => {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={11} className="p-4">Loading…</td></tr>
+                <tr><td colSpan={9} className="p-4">Loading…</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={11} className="p-4 text-muted">No coin resellers yet. Use “Add reseller”.</td></tr>
+                <tr><td colSpan={9} className="p-4 text-muted">No coin resellers yet. Use “Add reseller”.</td></tr>
               ) : (
                 rows.map((r) => (
                   <tr key={r._id || r.user?._id}>
@@ -241,12 +258,6 @@ const CoinSellers = () => {
                     </td>
                     <td>{r.user?.image ? <img src={getImageUrl(r.user.image)} alt="" width={32} height={32} style={{ objectFit: "cover", borderRadius: 4 }} /> : "—"}</td>
                     <td>{r.type === "super" ? <span className="badge bg-warning text-dark">Super supplier</span> : <span className="badge bg-secondary">Supplier</span>}</td>
-                    <td>
-                      <div className="fw-semibold">{(r.sellerCoins || 0).toLocaleString()}</div>
-                    </td>
-                    <td>
-                      <div className="fw-semibold">{(r.tradeCoins || 0).toLocaleString()}</div>
-                    </td>
                     <td>
                       <div className="fw-bold text-success">{(r.totalCoins || 0).toLocaleString()}</div>
                       <div className="small text-muted">
@@ -267,6 +278,7 @@ const CoinSellers = () => {
                         {editable && <button className="btn btn-sm btn-outline-primary" onClick={() => setEdit({ ...r })}>Edit</button>}
                         {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "", account: "trade" })}>Coins</button>}
                         {editable && <button className="btn btn-sm btn-outline-danger" onClick={() => setReset({ row: r, mode: "reset", account: "all", amount: "", note: "" })}>Reset</button>}
+                        {deletable && <button className="btn btn-sm btn-danger" onClick={() => setRemove(r)}>Delete</button>}
                       </div>
                     </td>
                   </tr>
@@ -370,6 +382,29 @@ const CoinSellers = () => {
             <div className="d-flex gap-2 mt-2">
               <button className="btn btn-success flex-fill" disabled={busy} onClick={() => adjustStock(1)}>Add coins</button>
               <button className="btn btn-outline-danger flex-fill" disabled={busy} onClick={() => adjustStock(-1)}>Take back</button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {/* Delete seller */}
+      <Dialog open={Boolean(remove)} onClose={() => !busy && setRemove(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 4 } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>Delete seller · {remove?.user?.name}</DialogTitle>
+        {remove && (
+          <DialogContent dividers>
+            <p className="mb-2">
+              <strong>{remove.user?.name}</strong> (ID {remove.user?.specialId || remove.user?.uniqueId}) will no longer be a coin seller: removed from the Coins Seller List,
+              and Coins Seller Management disappears from the app.
+            </p>
+            {(remove.sellerCoins || 0) + (remove.tradeCoins || 0) > 0 && (
+              <p className="small text-danger mb-2">
+                Remaining seller coins are cleared: Balance {(remove.sellerCoins || 0).toLocaleString()}, Trade Account {(remove.tradeCoins || 0).toLocaleString()}.
+              </p>
+            )}
+            <p className="small text-muted mb-2">The user&apos;s own wallet and account are not touched. They can be registered as a seller again later.</p>
+            <div className="d-flex gap-2 mt-2">
+              <button className="btn btn-outline-secondary flex-fill" disabled={busy} onClick={() => setRemove(null)}>Cancel</button>
+              <button className="btn btn-danger flex-fill" disabled={busy} onClick={deleteSeller}>{busy ? "Deleting…" : "Delete seller"}</button>
             </div>
           </DialogContent>
         )}
