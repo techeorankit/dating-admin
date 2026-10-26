@@ -3,13 +3,118 @@ import Title from "@/extra/Title";
 import { usePermission } from "@/context/PermissionContext";
 import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
+import { getImageUrl } from "@/utils/getImageUrl";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useState } from "react";
+
+/** Requests to open an agency, sent from the app (BD Centre → Apply for agency). */
+const AgencyApplications = ({ editable }: { editable: boolean }) => {
+  const [status, setStatus] = useState("pending");
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiInstanceFetch.get(`api/admin/royal/bd/agencyApplications?status=${status}&start=1&limit=100`);
+      if (res?.status) setRows(res.data || []);
+      else setToast("error", res?.message || "Could not load");
+    } catch (e: any) {
+      setToast("error", e?.message || "Could not load");
+    } finally {
+      setLoading(false);
+    }
+  }, [status]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const decide = async (a: any, approve: boolean) => {
+    const note = approve ? "" : window.prompt(`Reject ${a.agencyName}? Optional reason for the applicant:`, "");
+    if (!approve && note === null) return;
+    if (approve && !window.confirm(`Approve ${a.agencyName}? Then create the agency login in Agency → Add.`)) return;
+    const res = await apiInstanceFetch.patch(`api/admin/royal/bd/agencyDecide?id=${a._id}`, { approve, note: note || "" });
+    setToast(res?.status ? "success" : "error", res?.message || "Done");
+    load();
+  };
+
+  return (
+    <>
+      <div className="d-flex gap-2 mb-2">
+        {["pending", "approved", "rejected"].map((s) => (
+          <button key={s} className={`btn btn-sm ${status === s ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => setStatus(s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+      <div className="table-responsive">
+        <table className="table align-middle">
+          <thead>
+            <tr>
+              <th>Agency</th>
+              <th>Applicant</th>
+              <th>Owner &amp; contact</th>
+              <th>Location</th>
+              <th>Hosts</th>
+              <th>Experience / message</th>
+              <th>Applied</th>
+              {editable && status === "pending" && <th>Action</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={8} className="text-center py-4">Loading…</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={8} className="text-center text-muted py-4">No agency applications</td></tr>
+            ) : (
+              rows.map((a) => (
+                <tr key={a._id}>
+                  <td>
+                    <div className="d-flex align-items-center gap-2">
+                      {a.logo ? <img src={getImageUrl(a.logo)} alt="" width={36} height={36} style={{ borderRadius: 6, objectFit: "cover" }} /> : null}
+                      <div className="fw-semibold">{a.agencyName}</div>
+                    </div>
+                    {a.bdUniqueId && <div className="small text-muted">BD ID: {a.bdUniqueId}</div>}
+                  </td>
+                  <td>
+                    {a.user?.name || "-"} <div className="small text-muted">ID {a.user?.specialId || a.user?.uniqueId}</div>
+                  </td>
+                  <td className="small">
+                    <div>{a.ownerName}</div>
+                    <div>
+                      <a href={`https://wa.me/${String(a.whatsapp || "").replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer">{a.whatsapp}</a>
+                    </div>
+                    {a.email && <div>{a.email}</div>}
+                  </td>
+                  <td className="small">{[a.city, a.country].filter(Boolean).join(", ")}</td>
+                  <td>{a.expectedHosts}</td>
+                  <td className="small" style={{ maxWidth: 280 }}>
+                    {a.experience && <div><b>Experience:</b> {a.experience}</div>}
+                    {a.message && <div>{a.message}</div>}
+                    {a.adminNote && <div className="text-danger">Note: {a.adminNote}</div>}
+                  </td>
+                  <td className="small">{new Date(a.createdAt).toLocaleString()}</td>
+                  {editable && status === "pending" && (
+                    <td className="text-nowrap">
+                      <button className="btn btn-sm btn-success me-1" onClick={() => decide(a, true)}>Approve</button>
+                      <button className="btn btn-sm btn-outline-danger" onClick={() => decide(a, false)}>Reject</button>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+};
 
 const BdManagement = () => {
   const router = useRouter();
   const { can, canSee } = usePermission();
-  const [tab, setTab] = useState<"applications" | "agencies">("applications");
+  const [tab, setTab] = useState<"applications" | "agencies" | "agencyApps">("applications");
   const [status, setStatus] = useState("pending");
   const [apps, setApps] = useState<any[]>([]);
   const [agencies, setAgencies] = useState<any[]>([]);
@@ -42,7 +147,7 @@ const BdManagement = () => {
 
   useEffect(() => {
     if (tab === "applications") loadApps();
-    else loadAgencies();
+    else if (tab === "agencies") loadAgencies();
   }, [tab, loadApps, loadAgencies]);
 
   const decide = async (a: any, approve: boolean) => {
@@ -70,9 +175,14 @@ const BdManagement = () => {
         <button className={`btn btn-sm ${tab === "agencies" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setTab("agencies")}>
           Agencies → BD
         </button>
+        <button className={`btn btn-sm ${tab === "agencyApps" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setTab("agencyApps")}>
+          Agency applications
+        </button>
       </div>
 
-      {tab === "applications" ? (
+      {tab === "agencyApps" ? (
+        <AgencyApplications editable={editable} />
+      ) : tab === "applications" ? (
         <>
           <div className="d-flex gap-2 mb-2">
             {["pending", "approved", "rejected"].map((s) => (
