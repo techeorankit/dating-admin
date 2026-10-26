@@ -49,7 +49,8 @@ const CoinSellers = () => {
   const [form, setForm] = useState<Form | null>(null); // add dialog
   const [edit, setEdit] = useState<Row | null>(null); // edit dialog
   const [stock, setStock] = useState<{ row: Row; amount: string; note: string; account: "balance" | "trade" } | null>(null);
-  const [reset, setReset] = useState<{ row: Row; account: ResetAccount; note: string } | null>(null);
+  // Reset dialog: "reset" sets the chosen account(s) to 0, "delete" removes an amount from one account
+  const [reset, setReset] = useState<{ row: Row; mode: "reset" | "delete"; account: ResetAccount; amount: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -134,9 +135,17 @@ const CoinSellers = () => {
 
   const resetCoins = async () => {
     if (!reset?.row.user) return;
+    const amount = Math.round(Number(reset.amount || 0));
+    if (reset.mode === "delete") {
+      if (reset.account === "all") return setToast("error", "Choose Balance or Trade Account");
+      if (!amount || amount < 0) return setToast("error", "Enter the coins to delete");
+    }
     setBusy(true);
     try {
-      const res: any = await apiInstanceFetch.patch("api/admin/royal/seller/reset", { userId: reset.row.user._id, account: reset.account, note: reset.note });
+      const res: any =
+        reset.mode === "delete"
+          ? await apiInstanceFetch.patch("api/admin/royal/seller/trade", { userId: reset.row.user._id, amount: -amount, account: reset.account, note: reset.note || "Coins deleted by admin" })
+          : await apiInstanceFetch.patch("api/admin/royal/seller/reset", { userId: reset.row.user._id, account: reset.account, note: reset.note });
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
         setReset(null);
@@ -234,17 +243,9 @@ const CoinSellers = () => {
                     <td>{r.type === "super" ? <span className="badge bg-warning text-dark">Super supplier</span> : <span className="badge bg-secondary">Supplier</span>}</td>
                     <td>
                       <div className="fw-semibold">{(r.sellerCoins || 0).toLocaleString()}</div>
-                      <div className="form-check form-switch d-inline-block small" title="Shown in the app when on and holding coins">
-                        <input className="form-check-input" type="checkbox" role="switch" checked={r.balanceEnabled} disabled={!editable || busy}
-                          onChange={(e) => update(r, { balanceEnabled: e.target.checked })} aria-label="Balance on/off" />
-                      </div>
                     </td>
                     <td>
                       <div className="fw-semibold">{(r.tradeCoins || 0).toLocaleString()}</div>
-                      <div className="form-check form-switch d-inline-block small" title="Shown in the app when on and holding coins">
-                        <input className="form-check-input" type="checkbox" role="switch" checked={r.tradeEnabled} disabled={!editable || busy}
-                          onChange={(e) => update(r, { tradeEnabled: e.target.checked })} aria-label="Trade Account on/off" />
-                      </div>
                     </td>
                     <td>
                       <div className="fw-bold text-success">{(r.totalCoins || 0).toLocaleString()}</div>
@@ -265,7 +266,7 @@ const CoinSellers = () => {
                       <div className="d-flex gap-1 justify-content-center">
                         {editable && <button className="btn btn-sm btn-outline-primary" onClick={() => setEdit({ ...r })}>Edit</button>}
                         {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "", account: "trade" })}>Coins</button>}
-                        {editable && <button className="btn btn-sm btn-outline-danger" onClick={() => setReset({ row: r, account: "all", note: "" })}>Reset</button>}
+                        {editable && <button className="btn btn-sm btn-outline-danger" onClick={() => setReset({ row: r, mode: "reset", account: "all", amount: "", note: "" })}>Reset</button>}
                       </div>
                     </td>
                   </tr>
@@ -330,8 +331,17 @@ const CoinSellers = () => {
               <div className="col-6">{field("Discount Rate (%)", String(edit.discountRate), (v) => setEdit({ ...edit, discountRate: Number(v) }), { type: "number", min: 0, max: 100 })}</div>
               <div className="col-6">{field("Commission (%)", String(edit.commissionRate), (v) => setEdit({ ...edit, commissionRate: Number(v) }), { type: "number", min: 0, max: 100 })}</div>
             </div>
+            <label className="form-label small fw-semibold mb-1 mt-1">Shown in the app</label>
+            <div className="d-flex gap-4 mb-1">
+              {([["balanceEnabled", "Balance"], ["tradeEnabled", "Trade Account"]] as const).map(([key, label]) => (
+                <div className="form-check" key={key}>
+                  <input className="form-check-input" type="checkbox" id={`edit-${key}`} checked={edit[key]} onChange={(e) => setEdit({ ...edit, [key]: e.target.checked })} />
+                  <label className="form-check-label small" htmlFor={`edit-${key}`}>{label}</label>
+                </div>
+              ))}
+            </div>
             <button className="btn btn-primary w-100 mt-2" style={{ borderRadius: 22 }} disabled={busy}
-              onClick={() => update(edit, { type: edit.type, name: edit.name, parentAgency: edit.parentAgency, whatsapp: edit.whatsapp, discountRate: edit.discountRate, commissionRate: edit.commissionRate })}>
+              onClick={() => update(edit, { type: edit.type, name: edit.name, parentAgency: edit.parentAgency, whatsapp: edit.whatsapp, discountRate: edit.discountRate, commissionRate: edit.commissionRate, balanceEnabled: edit.balanceEnabled, tradeEnabled: edit.tradeEnabled })}>
               {busy ? "Saving…" : "Save"}
             </button>
           </DialogContent>
@@ -371,12 +381,35 @@ const CoinSellers = () => {
         {reset && (
           <DialogContent dividers>
             <div className="btn-group w-100 mb-2" role="group">
-              {(["all", "balance", "trade"] as const).map((a) => (
-                <button key={a} type="button" className={`btn btn-sm ${reset.account === a ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => setReset({ ...reset, account: a })}>
-                  {a === "all" ? "Both" : a === "balance" ? "Balance" : "Trade Account"}
+              {([["reset", "Reset to 0"], ["delete", "Delete coins"]] as const).map(([m, label]) => (
+                <button key={m} type="button" className={`btn btn-sm ${reset.mode === m ? "btn-danger" : "btn-outline-danger"}`}
+                  onClick={() => setReset({ ...reset, mode: m, account: m === "delete" && reset.account === "all" ? "balance" : reset.account })}>
+                  {label}
                 </button>
               ))}
             </div>
+            <div className="btn-group w-100 mb-2" role="group">
+              {(["all", "balance", "trade"] as const)
+                .filter((a) => reset.mode === "reset" || a !== "all")
+                .map((a) => (
+                  <button key={a} type="button" className={`btn btn-sm ${reset.account === a ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => setReset({ ...reset, account: a })}>
+                    {a === "all" ? "Both" : a === "balance" ? `Balance (${(reset.row.sellerCoins || 0).toLocaleString()})` : `Trade Account (${(reset.row.tradeCoins || 0).toLocaleString()})`}
+                  </button>
+                ))}
+            </div>
+            {reset.mode === "delete" ? (
+              <>
+                {field("Coins to delete", reset.amount, (v) => setReset({ ...reset, amount: v }), {
+                  type: "number",
+                  min: 1,
+                  max: reset.account === "balance" ? reset.row.sellerCoins || 0 : reset.row.tradeCoins || 0,
+                  placeholder: "e.g. 5000",
+                })}
+                <p className="small text-muted mb-2">
+                  Removes only this many coins from the {reset.account === "balance" ? "Balance" : "Trade Account"}; the rest stays. Saved in the seller&apos;s records.
+                </p>
+              </>
+            ) : (
             <p className="small mb-2">
               {(reset.account !== "trade" ? reset.row.sellerCoins || 0 : 0) + (reset.account !== "balance" ? reset.row.tradeCoins || 0 : 0) > 0 ? (
                 <>
@@ -389,9 +422,10 @@ const CoinSellers = () => {
                 <span className="text-muted">Already at 0.</span>
               )}
             </p>
+            )}
             {field("Reason (optional)", reset.note, (v) => setReset({ ...reset, note: v }), { maxLength: 200, placeholder: "e.g. Licence closed" })}
             <button className="btn btn-danger w-100 mt-2" style={{ borderRadius: 22 }} disabled={busy} onClick={resetCoins}>
-              {busy ? "Resetting…" : "Reset coins to 0"}
+              {busy ? "Saving…" : reset.mode === "delete" ? "Delete coins" : "Reset coins to 0"}
             </button>
           </DialogContent>
         )}
