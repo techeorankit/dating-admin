@@ -1,52 +1,93 @@
 // Central configuration of permission modules used across the app.
-// Dashboard and Profile are intentionally excluded.
+// The module names must match MODULES in the backend's checkPermission middleware.
+// Dashboard and Profile are open to every staff member, so they are not listed.
 
-export const APP_MODULES: string[] = [
-  // General
-  "User",
+export type ModuleSection = {
+  id: string;
+  title: string;
+  modules: { module: string; label: string; description: string }[];
+};
 
-  // Host & Agency
-  "Agency",
-  "Host",
-  "Host Request",
-  "Host Tags",
-
-  // Gift & Rewards
-  "Gift Category",
-  "Gift",
-  "Daily CheckIn",
-
-  // Packages
-  "Plan",
-  "Vip Plan Benefits",
-  "Plan History",
-
-  // Finance
-  "Withdrawal",
-  
-  // Language management
-  "App Languages",
-  
-  // Setting
-  "Setting",
-
-  // Misc / configuration
-  "Report Reason",
-  "Report",
-  "Voice Room",
-  "User Role",
-  "Mall",
-  "SVIP & Nobility",
-  "Medal",
-  "Moment",
-  "Family",
-  "Announcement",
-  "Royal Settings",
-  "BD",
-
-  // Admin management
-  "Role",
-  "Staff",
-
+// Same groups and order as the sidebar, so the role screen reads like the menu.
+export const MODULE_SECTIONS: ModuleSection[] = [
+  {
+    id: "general",
+    title: "GENERAL",
+    modules: [{ module: "User", label: "User", description: "Users, their coins, history and notifications" }],
+  },
+  {
+    id: "host-agency",
+    title: "HOST & AGENCY",
+    modules: [
+      { module: "Agency", label: "Agency", description: "Agencies and their hosts" },
+      { module: "Host", label: "Host", description: "Hosts, live history and host messages" },
+      { module: "Host Request", label: "Host Request", description: "Approve or decline host applications" },
+      { module: "Host Tags", label: "Host Tags", description: "Tags shown on host profiles" },
+      { module: "BD", label: "BD Management", description: "BDs, BD applications and agencies opened by BDs" },
+    ],
+  },
+  {
+    id: "gift-rewards",
+    title: "GIFT & REWARDS",
+    modules: [
+      { module: "Gift Category", label: "Gift Category", description: "Gift categories" },
+      { module: "Gift", label: "Gift", description: "Gifts and their prices" },
+      { module: "Daily CheckIn", label: "Daily CheckIn", description: "Daily check-in rewards" },
+    ],
+  },
+  {
+    id: "packages",
+    title: "PACKAGES",
+    modules: [
+      { module: "Plan", label: "Plan", description: "Coin plans" },
+      { module: "Vip Plan Benefits", label: "Vip Plan Benefits", description: "VIP plan privileges" },
+      { module: "Plan History", label: "Plan History", description: "Coin and VIP purchase history" },
+    ],
+  },
+  {
+    id: "finance",
+    title: "FINANCE",
+    modules: [
+      { module: "Withdrawal", label: "Withdrawal", description: "Withdrawal requests" },
+      { module: "Coin Seller", label: "Coin Resellers (Agent)", description: "Register resellers, balance and trade account" },
+    ],
+  },
+  {
+    id: "royal",
+    title: "ROYAL & COMMUNITY",
+    modules: [
+      { module: "Voice Room", label: "Voice Rooms", description: "Live voice rooms" },
+      { module: "User Role", label: "Roles & Frames", description: "Give users special roles and frames" },
+      { module: "Mall", label: "Mall Items", description: "Mall items and special IDs" },
+      { module: "SVIP & Nobility", label: "SVIP & Nobility", description: "SVIP and nobility tiers" },
+      { module: "Medal", label: "Medals", description: "Medals, award and revoke" },
+      { module: "Moment", label: "Moments", description: "Hide or delete moments" },
+      { module: "Family", label: "Families", description: "Agency (family) pages in the app" },
+      { module: "Announcement", label: "Official Notices", description: "Official announcements" },
+      { module: "Royal Settings", label: "Royal Settings", description: "Levels, rewards and other app settings" },
+    ],
+  },
+  {
+    id: "reports-issues",
+    title: "REPORTS & ISSUES",
+    modules: [
+      { module: "Report Reason", label: "Report Reason", description: "Reasons users can report" },
+      { module: "Report", label: "Report", description: "Reports sent by users" },
+    ],
+  },
+  {
+    id: "language",
+    title: "LANGUAGE MANAGEMENT",
+    modules: [{ module: "App Languages", label: "App Languages", description: "Languages and translations" }],
+  },
+  {
+    id: "setting",
+    title: "SETTING",
+    modules: [{ module: "Setting", label: "Setting", description: "App settings, currency, payment methods, document types" }],
+  },
 ];
 
+// Roles and Sub Admin can only be managed by the main admin (so staff cannot raise their own access).
+export const SUPER_ADMIN_ONLY_MODULES = ["Role", "Staff"];
+
+export const APP_MODULES: string[] = MODULE_SECTIONS.flatMap((s) => s.modules.map((m) => m.module));

@@ -4,7 +4,7 @@ import { closeDialog } from "@/store/dialogSlice";
 import { Role, createRole, updateRole } from "@/store/roleSlice";
 import { RootStore, useAppDispatch } from "@/store/store";
 
-import { APP_MODULES } from "@/utils/permissionModules";
+import { APP_MODULES, MODULE_SECTIONS, SUPER_ADMIN_ONLY_MODULES } from "@/utils/permissionModules";
 import React, { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 
@@ -21,47 +21,9 @@ const ACTION_LABELS: Record<string, string> = {
   Delete: "Delete",
 };
 
-const MODULE_SECTIONS: {
-  id: string;
-  title: string;
-  modules: string[];
-}[] = [
-    {
-      id: "general",
-      title: "GENERAL",
-      modules: ["User"],
-    },
-    {
-      id: "host-agency",
-      title: "HOST & AGENCY",
-      modules: ["Agency", "Host", "Host Request", "Host Tags"],
-    },
-    {
-      id: "gift-rewards",
-      title: "GIFT & REWARDS",
-      modules: ["Gift Category", "Gift", "Daily CheckIn"],
-    },
-    {
-      id: "packages",
-      title: "PACKAGES",
-      modules: ["Plan", "Vip Plan Benefits", "Plan History"],
-    },
-    {
-      id: "finance",
-      title: "FINANCE",
-      modules: ["Withdrawal"],
-    },
-    {
-      id: "app-language-management",
-      title: "APP LANGUAGE MANAGEMENT",
-      modules: ["App Languages"],
-    },
-    {
-      id: "reports-issues",
-      title: "REPORTS & ISSUES",
-      modules: ["Report Reason", "Report"],
-    },
-  ];
+const MODULE_INFO: Record<string, { label: string; description: string }> = Object.fromEntries(
+  MODULE_SECTIONS.flatMap((s) => s.modules.map((m) => [m.module, { label: m.label, description: m.description }]))
+);
 
 const RoleDialog: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -113,6 +75,8 @@ const RoleDialog: React.FC = () => {
     permissions?.forEach((p) => {
       if (p.module) modules.add(p.module);
     });
+
+    SUPER_ADMIN_ONLY_MODULES.forEach((m) => modules.delete(m));
 
     return Array.from(modules).sort((a, b) => a.localeCompare(b));
   }, [roles, permissions]);
@@ -182,19 +146,21 @@ const RoleDialog: React.FC = () => {
     });
   };
 
-  const getSectionModules = (sectionId: string, modules: string[]) => {
-    const sectionConfig = MODULE_SECTIONS.find((s) => s.id === sectionId);
-    if (!sectionConfig) return [];
-    const sectionSet = new Set(sectionConfig.modules);
-    return modules.filter((m) => sectionSet.has(m));
-  };
+  // Sections in sidebar order; modules found only on saved roles (older names) go under OTHER.
+  const displaySections = useMemo(() => {
+    const available = new Set(availableModules);
+    const sections = MODULE_SECTIONS.map((s) => ({
+      id: s.id,
+      title: s.title,
+      modules: s.modules.map((m) => m.module).filter((m) => available.has(m)),
+    }));
+    const mapped = new Set(sections.flatMap((s) => s.modules));
+    const other = availableModules.filter((m) => !mapped.has(m));
+    if (other.length) sections.push({ id: "other", title: "OTHER", modules: other });
+    return sections.filter((s) => s.modules.length > 0);
+  }, [availableModules]);
 
-  const getUnsectionedModules = (modules: string[]) => {
-    const mapped = new Set(
-      MODULE_SECTIONS.flatMap((s) => s.modules)
-    );
-    return modules.filter((m) => !mapped.has(m));
-  };
+  const allModules = useMemo(() => displaySections.flatMap((s) => s.modules), [displaySections]);
 
   const isSectionAllChecked = (sectionModules: string[]) => {
     if (sectionModules.length === 0) return false;
@@ -347,6 +313,24 @@ const RoleDialog: React.FC = () => {
                 <div className="col-12">
 
 
+                  <div className="d-flex justify-content-between align-items-center mb-3 p-2 rounded" style={{ background: "#f6f6fb" }}>
+                    <small className="text-muted">
+                      Tick what this role can open and do. "List" shows the page in the sidebar. Roles and Sub Admin stay with the main admin only.
+                    </small>
+                    <div className="form-check d-flex align-items-center ms-3 text-nowrap">
+                      <input
+                        className="form-check-input me-2 mb-2"
+                        type="checkbox"
+                        id="grant-all-modules"
+                        checked={isSectionAllChecked(allModules)}
+                        onChange={() => toggleSectionAll(allModules)}
+                      />
+                      <label className="form-check-label fw-semibold" htmlFor="grant-all-modules">
+                        Grant everything
+                      </label>
+                    </div>
+                  </div>
+
                   {availableModules.length === 0 ? (
                     <p className="text-muted">
                       No modules detected yet. Once roles exist with
@@ -354,12 +338,8 @@ const RoleDialog: React.FC = () => {
                     </p>
                   ) : (
                     <>
-                      {MODULE_SECTIONS.map((section) => {
-                        const sectionModules = getSectionModules(
-                          section.id,
-                          availableModules
-                        );
-                        if (sectionModules.length === 0) return null;
+                      {displaySections.map((section) => {
+                        const sectionModules = section.modules;
 
                         const sectionAll = isSectionAllChecked(sectionModules);
 
@@ -417,10 +397,10 @@ const RoleDialog: React.FC = () => {
                                       <tr key={module}>
                                         <td className="text-capitalize">
                                           <div className="fw-semibold">
-                                            {module}
+                                            {MODULE_INFO[module]?.label || module}
                                           </div>
                                           <div className="text-muted small">
-                                            {module} management
+                                            {MODULE_INFO[module]?.description || `${module} management`}
                                           </div>
                                         </td>
                                         <td className="text-center">

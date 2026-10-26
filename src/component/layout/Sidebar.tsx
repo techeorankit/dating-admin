@@ -282,7 +282,7 @@ const Sidebar = () => {
     {
       name: "Coin Resellers (Agent)",
       path: "/CoinSellers",
-      module: "User Role",
+      module: "Coin Seller",
       navIcon: "bi bi-shop",
       onClick: handleOnClick,
     },
@@ -384,14 +384,15 @@ const Sidebar = () => {
       path: "/Role/RoleList",
       navSVG: <RoleIcon />,
       onClick: handleOnClick,
-      module: "Role",
+      // main admin only: staff never see role or staff management
+      module: undefined,
     },
     {
       name: "Sub Admin",
       path: "/subadmin/SubAdminList",
       navSVG: <SubAdminIcon />,
       onClick: handleOnClick,
-      module: "Staff",
+      module: undefined,
     },
   ];
 

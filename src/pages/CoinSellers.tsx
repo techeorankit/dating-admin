@@ -49,7 +49,7 @@ const CoinSellers = () => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!canSee("User Role")) router.push("/not-authorized");
+    if (!canSee("Coin Seller")) router.push("/not-authorized");
   }, [canSee, router]);
 
   const load = useCallback((q = "") => {
@@ -63,8 +63,8 @@ const CoinSellers = () => {
 
   useEffect(() => load(), [load]);
 
-  const editable = can("User Role", "Edit");
-  const creatable = can("User Role", "Create");
+  const editable = can("Coin Seller", "Edit");
+  const creatable = can("Coin Seller", "Create");
 
   const register = async () => {
     if (!form) return;
