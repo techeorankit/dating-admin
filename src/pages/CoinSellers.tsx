@@ -20,14 +20,16 @@ type Row = {
   commissionRate: number;
   isActive: boolean;
   hasLicence: boolean;
-  coin: number;
+  balanceEnabled: boolean;
+  tradeEnabled: boolean;
+  sellerCoins: number;
   tradeCoins: number;
   createdAt: string | null;
 };
 
-type Form = { uniqueId: string; type: "normal" | "super"; name: string; parentAgency: string; whatsapp: string; discountRate: string; commissionRate: string; initialStock: string };
+type Form = { uniqueId: string; type: "normal" | "super"; name: string; parentAgency: string; whatsapp: string; discountRate: string; commissionRate: string; initialStock: string; initialBalance: string };
 
-const EMPTY: Form = { uniqueId: "", type: "normal", name: "", parentAgency: "", whatsapp: "", discountRate: "0", commissionRate: "0", initialStock: "0" };
+const EMPTY: Form = { uniqueId: "", type: "normal", name: "", parentAgency: "", whatsapp: "", discountRate: "0", commissionRate: "0", initialStock: "0", initialBalance: "0" };
 
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
@@ -43,7 +45,7 @@ const CoinSellers = () => {
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Form | null>(null); // add dialog
   const [edit, setEdit] = useState<Row | null>(null); // edit dialog
-  const [stock, setStock] = useState<{ row: Row; amount: string; note: string } | null>(null);
+  const [stock, setStock] = useState<{ row: Row; amount: string; note: string; account: "balance" | "trade" } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -74,6 +76,7 @@ const CoinSellers = () => {
         discountRate: Number(form.discountRate || 0),
         commissionRate: Number(form.commissionRate || 0),
         initialStock: Number(form.initialStock || 0),
+        initialBalance: Number(form.initialBalance || 0),
       });
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
@@ -110,7 +113,7 @@ const CoinSellers = () => {
     if (!value || value < 0) return setToast("error", "Enter a positive amount");
     setBusy(true);
     try {
-      const res: any = await apiInstanceFetch.patch("api/admin/royal/seller/trade", { userId: stock.row.user._id, amount: sign * value, note: stock.note });
+      const res: any = await apiInstanceFetch.patch("api/admin/royal/seller/trade", { userId: stock.row.user._id, amount: sign * value, note: stock.note, account: stock.account });
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
         setStock(null);
@@ -124,9 +127,9 @@ const CoinSellers = () => {
   };
 
   const exportCsv = () => {
-    const head = ["Dream ID", "Nickname", "Seller name", "Account type", "Stock coins", "Balance", "WhatsApp", "Parent agency", "Discount %", "Commission %", "Active"];
+    const head = ["Dream ID", "Nickname", "Seller name", "Account type", "Balance", "Trade Account", "WhatsApp", "Parent agency", "Discount %", "Commission %", "Active"];
     const lines = rows.map((r) =>
-      [r.user?.specialId || r.user?.uniqueId, r.user?.name, r.name, r.type === "super" ? "Super" : "Supplier", r.tradeCoins, r.coin, r.whatsapp, r.parentAgency, r.discountRate, r.commissionRate, r.isActive ? "Yes" : "No"]
+      [r.user?.specialId || r.user?.uniqueId, r.user?.name, r.name, r.type === "super" ? "Super" : "Supplier", r.sellerCoins, r.tradeCoins, r.whatsapp, r.parentAgency, r.discountRate, r.commissionRate, r.isActive ? "Yes" : "No"]
         .map(csvCell)
         .join(","),
     );
@@ -181,7 +184,8 @@ const CoinSellers = () => {
                 <th>Nickname</th>
                 <th>Avatar</th>
                 <th>Account type</th>
-                <th>Stock coins</th>
+                <th>Balance</th>
+                <th>Trade Account</th>
                 <th>WhatsApp</th>
                 <th>Discount / Commission</th>
                 <th>Active</th>
@@ -190,9 +194,9 @@ const CoinSellers = () => {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} className="p-4">Loading…</td></tr>
+                <tr><td colSpan={10} className="p-4">Loading…</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={9} className="p-4 text-muted">No coin resellers yet. Use “Add reseller”.</td></tr>
+                <tr><td colSpan={10} className="p-4 text-muted">No coin resellers yet. Use “Add reseller”.</td></tr>
               ) : (
                 rows.map((r) => (
                   <tr key={r._id || r.user?._id}>
@@ -204,7 +208,20 @@ const CoinSellers = () => {
                     </td>
                     <td>{r.user?.image ? <img src={getImageUrl(r.user.image)} alt="" width={32} height={32} style={{ objectFit: "cover", borderRadius: 4 }} /> : "—"}</td>
                     <td>{r.type === "super" ? <span className="badge bg-warning text-dark">Super supplier</span> : <span className="badge bg-secondary">Supplier</span>}</td>
-                    <td className="fw-semibold">{(r.tradeCoins || 0).toLocaleString()}</td>
+                    <td>
+                      <div className="fw-semibold">{(r.sellerCoins || 0).toLocaleString()}</div>
+                      <div className="form-check form-switch d-inline-block small" title="Shown in the app when on and holding coins">
+                        <input className="form-check-input" type="checkbox" role="switch" checked={r.balanceEnabled} disabled={!editable || busy || !r.hasLicence}
+                          onChange={(e) => update(r, { balanceEnabled: e.target.checked })} aria-label="Balance on/off" />
+                      </div>
+                    </td>
+                    <td>
+                      <div className="fw-semibold">{(r.tradeCoins || 0).toLocaleString()}</div>
+                      <div className="form-check form-switch d-inline-block small" title="Shown in the app when on and holding coins">
+                        <input className="form-check-input" type="checkbox" role="switch" checked={r.tradeEnabled} disabled={!editable || busy || !r.hasLicence}
+                          onChange={(e) => update(r, { tradeEnabled: e.target.checked })} aria-label="Trade Account on/off" />
+                      </div>
+                    </td>
                     <td>{r.whatsapp || "—"}</td>
                     <td className="small">{r.discountRate}% / {r.commissionRate}%</td>
                     <td>
@@ -216,7 +233,7 @@ const CoinSellers = () => {
                     <td>
                       <div className="d-flex gap-1 justify-content-center">
                         {editable && r.hasLicence && <button className="btn btn-sm btn-outline-primary" onClick={() => setEdit({ ...r })}>Edit</button>}
-                        {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "" })}>Stock</button>}
+                        {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "", account: "trade" })}>Coins</button>}
                       </div>
                     </td>
                   </tr>
@@ -251,7 +268,10 @@ const CoinSellers = () => {
               <div className="col-6">{field("Discount Rate (%)", form.discountRate, (v) => setForm({ ...form, discountRate: v }), { type: "number", min: 0, max: 100 })}</div>
               <div className="col-6">{field("Commission (%)", form.commissionRate, (v) => setForm({ ...form, commissionRate: v }), { type: "number", min: 0, max: 100 })}</div>
             </div>
-            {field("Initial Stock Coins", form.initialStock, (v) => setForm({ ...form, initialStock: v }), { type: "number", min: 0 })}
+            <div className="row g-2">
+              <div className="col-6">{field("Initial Balance", form.initialBalance, (v) => setForm({ ...form, initialBalance: v }), { type: "number", min: 0 })}</div>
+              <div className="col-6">{field("Initial Trade Account", form.initialStock, (v) => setForm({ ...form, initialStock: v }), { type: "number", min: 0 })}</div>
+            </div>
             <button className="btn w-100 fw-bold mt-2" style={{ borderRadius: 22, background: "linear-gradient(90deg,#FF9800,#FFC107)", color: "#2b1a00" }} disabled={busy} onClick={register}>
               {busy ? "Issuing…" : "Confirm & Issue Seller License"}
             </button>
@@ -288,14 +308,25 @@ const CoinSellers = () => {
 
       {/* Stock top-up / take back */}
       <Dialog open={Boolean(stock)} onClose={() => !busy && setStock(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 4 } }}>
-        <DialogTitle sx={{ fontWeight: 700 }}>Seller stock · {stock?.row.user?.name}</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Seller coins · {stock?.row.user?.name}</DialogTitle>
         {stock && (
           <DialogContent dividers>
-            <p className="small text-muted mb-2">Current stock: <strong>{(stock.row.tradeCoins || 0).toLocaleString()}</strong> coins. The seller sends these to buyers in the app.</p>
+            <div className="btn-group w-100 mb-2" role="group">
+              {(["balance", "trade"] as const).map((a) => (
+                <button key={a} type="button" className={`btn btn-sm ${stock.account === a ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => setStock({ ...stock, account: a })}>
+                  {a === "balance" ? "Balance" : "Trade Account"}
+                </button>
+              ))}
+            </div>
+            <p className="small text-muted mb-2">
+              Current {stock.account === "balance" ? "Balance" : "Trade Account"}:{" "}
+              <strong>{(stock.account === "balance" ? stock.row.sellerCoins : stock.row.tradeCoins || 0).toLocaleString()}</strong> coins. The seller sends these to buyers in the app
+              (only accounts switched on and holding coins are shown there).
+            </p>
             {field("Coins", stock.amount, (v) => setStock({ ...stock, amount: v }), { type: "number", min: 1 })}
             {field("Note (payment reference)", stock.note, (v) => setStock({ ...stock, note: v }), { maxLength: 200 })}
             <div className="d-flex gap-2 mt-2">
-              <button className="btn btn-success flex-fill" disabled={busy} onClick={() => adjustStock(1)}>Add stock</button>
+              <button className="btn btn-success flex-fill" disabled={busy} onClick={() => adjustStock(1)}>Add coins</button>
               <button className="btn btn-outline-danger flex-fill" disabled={busy} onClick={() => adjustStock(-1)}>Take back</button>
             </div>
           </DialogContent>
