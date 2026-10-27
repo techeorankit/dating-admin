@@ -87,7 +87,7 @@ const GuildRewards = () => {
 
   return (
     <div className="userPage">
-      <Title name="Guild anchor daily reward record" />
+      <Title name="Guild Earning" />
       <div className="d-flex flex-wrap gap-3 mb-2">
         <FilterInput label="Dream ID" value={filters.dreamId} onChange={(v) => setFilters({ ...filters, dreamId: v })} onEnter={search} />
         <div className="d-flex align-items-center gap-2">
