@@ -3,6 +3,8 @@ export const baseURL: string = (process.env.NEXT_PUBLIC_BASE_URL || "http://loca
 export const basePath: string = (process.env.NEXT_PUBLIC_APP_BASE_PATH || "").replace(/\/+$/, "");
 export const key: string = process.env.NEXT_PUBLIC_API_KEY || "";
 export const projectName: string = process.env.NEXT_PUBLIC_PROJECT_NAME || "Batting";
+// brand of this build ("dreamlive" on the client domain); its logo files are copied in from brand/<name> before the build
+export const brand: string = process.env.NEXT_PUBLIC_BRAND || "";
 export const apiKey: string = process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "";
 export const authDomain: string = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "";
 export const projectId: string = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "";

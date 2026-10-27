@@ -1,0 +1,33 @@
+/* Brand layers. Only builds with NEXT_PUBLIC_BRAND set get <html data-brand="…">, so other domains keep the default look. */
+
+/* Dream Live: pink → purple, like the logo */
+html[data-brand="dreamlive"] .mainAdminGrid .mainSidebar .sideBar .navigation .mainMenu > li > a.activeMenu > div {
+  background: linear-gradient(90deg, #ff3d8b, #a855f7);
+}
+
+html[data-brand="dreamlive"] .mainAdminGrid .mainSidebar .sideBar .sideBarLogo .logo h3 {
+  background: linear-gradient(90deg, #ff3d8b, #a855f7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  font-weight: 700;
+}
+
+html[data-brand="dreamlive"] .mainAdminGrid .mainSidebar .sideBar .sideBarLogo .logo img {
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+html[data-brand="dreamlive"] .logologin {
+  width: 120px;
+  height: 120px;
+  background: transparent;
+  overflow: hidden;
+  box-shadow: 0 10px 30px -10px rgba(168, 85, 247, 0.6);
+}
+
+html[data-brand="dreamlive"] .logologin img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

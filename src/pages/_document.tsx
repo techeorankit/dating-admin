@@ -1,13 +1,13 @@
 "use client";
-import { basePath } from "@/utils/config";
+import { basePath, brand, projectName } from "@/utils/config";
 import { Html, Head, Main, NextScript } from "next/document";
 import Script from "next/script";
 
 export default function Document() {
   return (
-    <Html lang="en">
+    <Html lang="en" data-brand={brand || undefined}>
       <Head>
-        <title>Admin</title>
+        <title>{brand ? `${projectName} Admin` : "Admin"}</title>
         {/* <link rel="icon" href="/favicon.svg" /> */}
         <link rel="icon" href={`${basePath}/favicon.ico`} />
         <link rel="apple-touch-icon" href={`${basePath}/assets/images/logo.png`} />
