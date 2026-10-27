@@ -6,13 +6,13 @@ import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
 import { getImageUrl } from "@/utils/getImageUrl";
 import { FilterInput, Pager, downloadCsv, fmtTime } from "@/component/guild/GuildUi";
+import { Options, Reward, RewardEditor, RewardForm, RewardType, TYPE_ICON, TYPE_LABEL, blankReward, rewardText, toForm, toPayload } from "@/component/guild/RewardEditor";
+import RoomTiers from "@/component/guild/RoomTiers";
 import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useRouter } from "next/router";
 import React, { useCallback, useEffect, useState } from "react";
 
-type RewardType = "coins" | "giftbox" | "frame" | "entry" | "medal";
-type Reward = { type: RewardType; coins?: number; minCoins?: number; maxCoins?: number; itemId?: string; medalId?: string; days?: number; name?: string; image?: string; missing?: boolean };
 type Task = {
   _id: string;
   title: string;
@@ -27,31 +27,19 @@ type Task = {
   claims: number;
   claimsToday: number;
 };
-type Option = { _id: string; name: string; image?: string; isActive?: boolean };
-type Options = { frames: Option[]; entries: Option[]; medals: Option[] };
-type RewardForm = { type: RewardType; coins: string; minCoins: string; maxCoins: string; itemId: string; medalId: string; days: string };
 type Form = { _id?: string; level: string; title: string; description: string; period: "daily" | "weekly"; minutes: string; guildOnly: boolean; isActive: boolean; rewards: RewardForm[] };
 type Claim = { _id: string; user: { name: string; dreamId: string }; guild: { guildId: string; name: string } | null; taskTitle: string; period: string; periodKey: string; minutes: number; given: { type: string; name: string; days?: number }[]; coins: number; status: string; createdAt: string };
 type HostRow = { _id: string; day: string; minutes: number; user: { name: string; dreamId: string }; guild: { guildId: string; name: string } | null; updatedAt: string };
 
-const TYPE_LABEL: Record<RewardType, string> = { coins: "Coins", giftbox: "Gift box", frame: "Room frame", entry: "Entry effect", medal: "Medal" };
-const TYPE_ICON: Record<RewardType, string> = { coins: "🪙", giftbox: "🎁", frame: "🖼️", entry: "✨", medal: "🏅" };
-const blankReward = (type: RewardType = "coins"): RewardForm => ({ type, coins: "500", minCoins: "100", maxCoins: "1000", itemId: "", medalId: "", days: type === "medal" ? "7" : "3" });
 // badge colour per level, Lv.1 → Lv.5
 const LEVEL_COLORS = ["#d7f0ff", "#c8f7d4", "#fff1a8", "#ffd6a5", "#ffc2d1"];
 //"1 hour", "2 hours 30 minutes", "45 minutes" for default level titles
 const spoken = (m: number) => [Math.floor(m / 60) && `${Math.floor(m / 60)} hour${Math.floor(m / 60) > 1 ? "s" : ""}`, m % 60 && `${m % 60} minutes`].filter(Boolean).join(" ");
 const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
 
-const rewardText = (r: Reward) =>
-  r.type === "coins"
-    ? `${(r.coins || 0).toLocaleString()} coins`
-    : r.type === "giftbox"
-      ? `Gift box ${(r.minCoins || 0).toLocaleString()}–${(r.maxCoins || 0).toLocaleString()} coins`
-      : `${r.name || TYPE_LABEL[r.type]} · ${r.type === "medal" && !r.days ? "permanent" : `${r.days} day(s)`}`;
-
 /**
- * Guild → Room Reward: host timing in levels Lv.1–Lv.5 per period. Minutes on a party-room mic seat are counted every
+ * Guild → Room Reward: Room owner and Room host reward tiers (gift coins per month / week), and host timing in levels
+ * Lv.1–Lv.5 per period. Minutes on a party-room mic seat are counted every
  * minute; levels are claimed in order (Lv.1 first) and each pays
  * coins, a gift box (random coins), a room frame, an entry effect or a medal once its minutes are reached today /
  * this week. Hosts claim them from the trophy in the room.
@@ -59,9 +47,9 @@ const rewardText = (r: Reward) =>
 const GuildReward = () => {
   const router = useRouter();
   const { can, canSee } = usePermission();
-  const [tab, setTab] = useState<"tasks" | "claims" | "time">("tasks");
+  const [tab, setTab] = useState<"owner" | "host" | "tasks" | "claims" | "time">("owner");
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [options, setOptions] = useState<Options>({ frames: [], entries: [], medals: [] });
+  const [options, setOptions] = useState<Options>({ items: {}, medals: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
@@ -106,15 +94,7 @@ const GuildReward = () => {
             guildOnly: t.guildOnly,
             isActive: t.isActive,
             level: String(t.level || ""),
-            rewards: t.rewards.map((r) => ({
-              type: r.type,
-              coins: String(r.coins || ""),
-              minCoins: String(r.minCoins || ""),
-              maxCoins: String(r.maxCoins || ""),
-              itemId: r.itemId || "",
-              medalId: r.medalId || "",
-              days: String(r.days ?? ""),
-            })),
+            rewards: t.rewards.map(toForm),
           }
         : { ...nextLevel("daily"), description: "", period: "daily", guildOnly: false, isActive: true, rewards: [blankReward()] },
     );
@@ -129,15 +109,7 @@ const GuildReward = () => {
       guildOnly: form.guildOnly,
       isActive: form.isActive,
       level: form.level,
-      rewards: form.rewards.map((r) =>
-        r.type === "coins"
-          ? { type: r.type, coins: r.coins }
-          : r.type === "giftbox"
-            ? { type: r.type, minCoins: r.minCoins, maxCoins: r.maxCoins }
-            : r.type === "medal"
-              ? { type: r.type, medalId: r.medalId, days: r.days }
-              : { type: r.type, itemId: r.itemId, days: r.days },
-      ),
+      rewards: form.rewards.map(toPayload),
     };
     setBusy(true);
     try {
@@ -177,16 +149,14 @@ const GuildReward = () => {
     }
   };
 
-  const setReward = (i: number, patch: Partial<RewardForm>) => form && setForm({ ...form, rewards: form.rewards.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
-
   return (
     <div className="userPage">
       <Title name="Room Reward" />
-      <p className="small text-muted mb-2">
+      <p className="small text-muted mb-2" hidden={tab !== "tasks"}>
         Host timing in 5 levels: minutes on a party-room mic seat are counted every minute. Each level needs more mic time than the one before and is claimed in order (Lv.1 → Lv.5); levels reset every day (weekly levels every Monday). Hosts open the 🏆 trophy in the room to see their level and claim.
       </p>
       <ul className="nav nav-tabs mb-3">
-        {([["tasks", "Levels"], ["claims", "Claim records"], ["time", "Host timing"]] as const).map(([k, label]) => (
+        {([["owner", "Room owner reward"], ["host", "Room host reward"], ["tasks", "Host timing levels"], ["claims", "Claim records"], ["time", "Host timing"]] as const).map(([k, label]) => (
           <li className="nav-item" key={k}>
             <button className={`nav-link ${tab === k ? "active fw-semibold" : ""}`} onClick={() => setTab(k)}>{label}</button>
           </li>
@@ -267,6 +237,7 @@ const GuildReward = () => {
         </>
       )}
 
+      {(tab === "owner" || tab === "host") && <RoomTiers key={tab} track={tab} options={options} />}
       {tab === "claims" && <ClaimRecords tasks={tasks} />}
       {tab === "time" && <HostTiming />}
 
@@ -320,77 +291,7 @@ const GuildReward = () => {
               </div>
             </div>
 
-            <div className="d-flex align-items-center mt-3 mb-2">
-              <span className="fw-semibold">Rewards</span>
-              <div className="ms-auto d-flex flex-wrap gap-1">
-                {(Object.keys(TYPE_LABEL) as RewardType[]).map((t) => (
-                  <button key={t} type="button" className="btn btn-sm btn-outline-secondary" disabled={form.rewards.length >= 10} onClick={() => setForm({ ...form, rewards: [...form.rewards, blankReward(t)] })}>
-                    {TYPE_ICON[t]} + {TYPE_LABEL[t]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {form.rewards.length === 0 && <div className="small text-danger mb-2">Add at least one reward.</div>}
-            {form.rewards.map((r, i) => {
-              const list = r.type === "frame" ? options.frames : r.type === "entry" ? options.entries : r.type === "medal" ? options.medals : [];
-              const chosen = list.find((o) => o._id === (r.type === "medal" ? r.medalId : r.itemId));
-              return (
-                <div key={i} className="border rounded p-2 mb-2 d-flex flex-wrap align-items-end gap-2">
-                  <div style={{ width: 150 }}>
-                    <label className="form-label small mb-1">Type</label>
-                    <select className="form-select form-select-sm" value={r.type} onChange={(e) => setReward(i, blankReward(e.target.value as RewardType))}>
-                      {(Object.keys(TYPE_LABEL) as RewardType[]).map((t) => (
-                        <option key={t} value={t}>{TYPE_ICON[t]} {TYPE_LABEL[t]}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {r.type === "coins" && (
-                    <div style={{ width: 160 }}>
-                      <label className="form-label small mb-1">Coins</label>
-                      <input className="form-control form-control-sm" type="number" min={1} value={r.coins} onChange={(e) => setReward(i, { coins: e.target.value })} />
-                    </div>
-                  )}
-                  {r.type === "giftbox" && (
-                    <>
-                      <div style={{ width: 130 }}>
-                        <label className="form-label small mb-1">Min coins</label>
-                        <input className="form-control form-control-sm" type="number" min={1} value={r.minCoins} onChange={(e) => setReward(i, { minCoins: e.target.value })} />
-                      </div>
-                      <div style={{ width: 130 }}>
-                        <label className="form-label small mb-1">Max coins</label>
-                        <input className="form-control form-control-sm" type="number" min={1} value={r.maxCoins} onChange={(e) => setReward(i, { maxCoins: e.target.value })} />
-                      </div>
-                      <div className="small text-muted pb-1">Random amount in this range when opened</div>
-                    </>
-                  )}
-                  {(r.type === "frame" || r.type === "entry" || r.type === "medal") && (
-                    <>
-                      <div style={{ minWidth: 220, flex: 1 }}>
-                        <label className="form-label small mb-1">{r.type === "medal" ? "Medal" : r.type === "frame" ? "Room frame (Mall)" : "Entry effect (Mall)"}</label>
-                        <select
-                          className="form-select form-select-sm"
-                          value={r.type === "medal" ? r.medalId : r.itemId}
-                          onChange={(e) => setReward(i, r.type === "medal" ? { medalId: e.target.value } : { itemId: e.target.value })}
-                        >
-                          <option value="">Choose…</option>
-                          {list.map((o) => (
-                            <option key={o._id} value={o._id}>{o.name}{o.isActive === false ? " (not on sale)" : ""}</option>
-                          ))}
-                        </select>
-                        {list.length === 0 && <div className="small text-danger">None yet — add one in {r.type === "medal" ? "Medals" : "Mall"} first.</div>}
-                      </div>
-                      {chosen?.image && <img src={getImageUrl(chosen.image)} alt="" width={36} height={36} style={{ objectFit: "contain" }} />}
-                      <div style={{ width: 120 }}>
-                        <label className="form-label small mb-1">Days</label>
-                        <input className="form-control form-control-sm" type="number" min={r.type === "medal" ? 0 : 1} value={r.days} onChange={(e) => setReward(i, { days: e.target.value })} />
-                      </div>
-                      {r.type === "medal" && <div className="small text-muted pb-1">0 = permanent</div>}
-                    </>
-                  )}
-                  <button type="button" className="btn btn-sm btn-outline-danger ms-auto" onClick={() => setForm({ ...form, rewards: form.rewards.filter((_, k) => k !== i) })} aria-label="Remove reward"><i className="bi bi-x-lg" /></button>
-                </div>
-              );
-            })}
+            <RewardEditor rewards={form.rewards} onChange={(rewards) => setForm({ ...form, rewards })} options={options} />
             <button className="btn btn-primary w-100 mt-2" disabled={busy || !form.rewards.length} onClick={save}>{busy ? "Saving…" : "Save"}</button>
           </DialogContent>
         )}
@@ -400,7 +301,7 @@ const GuildReward = () => {
 };
 
 const ClaimRecords = ({ tasks }: { tasks: Task[] }) => {
-  const NONE = { dreamId: "", taskId: "", from: "", to: "" };
+  const NONE = { dreamId: "", kind: "", taskId: "", from: "", to: "" };
   const [filters, setFilters] = useState(NONE);
   const [applied, setApplied] = useState(NONE);
   const [rows, setRows] = useState<Claim[]>([]);
@@ -447,6 +348,15 @@ const ClaimRecords = ({ tasks }: { tasks: Task[] }) => {
       <div className="d-flex flex-wrap gap-3 mb-2">
         <FilterInput label="Dream ID" value={filters.dreamId} onChange={(v) => setFilters({ ...filters, dreamId: v })} onEnter={search} width={160} />
         <div className="d-flex align-items-center gap-2">
+          <label className="fw-semibold small">Reward</label>
+          <select className="form-select form-select-sm" style={{ width: 170 }} value={filters.kind} onChange={(e) => setFilters({ ...filters, kind: e.target.value, taskId: "" })}>
+            <option value="">All</option>
+            <option value="owner">Room owner reward</option>
+            <option value="host">Room host reward</option>
+            <option value="mic">Host timing levels</option>
+          </select>
+        </div>
+        <div className="d-flex align-items-center gap-2" hidden={filters.kind !== "mic"}>
           <label className="fw-semibold small">Level</label>
           <select className="form-select form-select-sm" style={{ width: 200 }} value={filters.taskId} onChange={(e) => setFilters({ ...filters, taskId: e.target.value })}>
             <option value="">All</option>
@@ -471,7 +381,7 @@ const ClaimRecords = ({ tasks }: { tasks: Task[] }) => {
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0 text-center small">
             <thead className="table-light">
-              <tr className="text-nowrap"><th>Time</th><th>Dream ID</th><th>Nickname</th><th>Guild</th><th>Level</th><th>Mic time</th><th>Rewards given</th><th>Coins</th></tr>
+              <tr className="text-nowrap"><th>Time</th><th>Dream ID</th><th>Nickname</th><th>Guild</th><th>Reward</th><th>Mic time</th><th>Rewards given</th><th>Coins</th></tr>
             </thead>
             <tbody>
               {loading ? (
