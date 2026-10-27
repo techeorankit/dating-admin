@@ -31,9 +31,9 @@ type Row = {
 
 type ResetAccount = "all" | "balance" | "trade";
 
-type Form = { uniqueId: string; type: "normal" | "super"; whatsapp: string; discountRate: string; commissionRate: string };
+type Form = { uniqueId: string; type: "normal" | "super"; whatsapp: string; discountRate: string; commissionRate: string; coins: string };
 
-const EMPTY: Form = { uniqueId: "", type: "normal", whatsapp: "", discountRate: "0", commissionRate: "0" };
+const EMPTY: Form = { uniqueId: "", type: "normal", whatsapp: "", discountRate: "0", commissionRate: "0", coins: "" };
 
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
@@ -85,6 +85,8 @@ const CoinSellers = () => {
         whatsapp: form.whatsapp,
         discountRate: Number(form.discountRate || 0),
         commissionRate: Number(form.commissionRate || 0),
+        // the coins go to the Balance, which the app shows for every seller type and counts in the total
+        initialBalance: Number(form.coins || 0),
       });
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
@@ -291,7 +293,7 @@ const CoinSellers = () => {
                     <td>
                       <div className="d-flex gap-1 justify-content-center">
                         {editable && <button className="btn btn-sm btn-outline-primary" onClick={() => setEdit({ ...r })}>Edit</button>}
-                        {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "", account: "trade" })}>Coins</button>}
+                        {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "", account: "balance" })}>Coins</button>}
                         {editable && <button className="btn btn-sm btn-outline-danger" onClick={() => setReset({ row: r, mode: "reset", account: "all", amount: "", note: "" })}>Reset</button>}
                         {deletable && <button className="btn btn-sm btn-danger" onClick={() => setRemove(r)}>Delete</button>}
                       </div>
@@ -329,7 +331,10 @@ const CoinSellers = () => {
               <div className="col-6">{field("Discount Rate (%)", form.discountRate, (v) => setForm({ ...form, discountRate: v }), { type: "number", min: 0, max: 100 })}</div>
               <div className="col-6">{field("Commission (%)", form.commissionRate, (v) => setForm({ ...form, commissionRate: v }), { type: "number", min: 0, max: 100 })}</div>
             </div>
-            <p className="small text-muted mb-1">The seller name is the user&apos;s nickname. Add coins after registering with the Coins button.</p>
+            {field("Add Coins", form.coins, (v) => setForm({ ...form, coins: v.replace(/D/g, "") }), { inputMode: "numeric", placeholder: "e.g. 100000" })}
+            <p className="small text-muted mb-1">
+              Added to the seller&apos;s Balance. The app shows the total{form.type === "super" ? " (Balance + Trade Account)" : " (Balance)"}. The seller name is the user&apos;s nickname.
+            </p>
             <button className="btn w-100 fw-bold mt-2" style={{ borderRadius: 22, background: "linear-gradient(90deg,#FF9800,#FFC107)", color: "#2b1a00" }} disabled={busy} onClick={register}>
               {busy ? "Issuing…" : "Confirm & Issue Seller License"}
             </button>
@@ -382,19 +387,12 @@ const CoinSellers = () => {
         <DialogTitle sx={{ fontWeight: 700 }}>Seller coins · {stock?.row.user?.name}</DialogTitle>
         {stock && (
           <DialogContent dividers>
-            <div className="btn-group w-100 mb-2" role="group">
-              {(["balance", "trade"] as const).map((a) => (
-                <button key={a} type="button" className={`btn btn-sm ${stock.account === a ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => setStock({ ...stock, account: a })}>
-                  {a === "balance" ? "Balance" : "Trade Account"}
-                </button>
-              ))}
-            </div>
-            <p className="small text-muted mb-2">
-              Current {stock.account === "balance" ? "Balance" : "Trade Account"}:{" "}
-              <strong>{(stock.account === "balance" ? stock.row.sellerCoins : stock.row.tradeCoins || 0).toLocaleString()}</strong> coins. The seller sends these to buyers in the app
-              (only accounts switched on and holding coins are shown there).
+            <p className="small mb-2">
+              Total in the app: <strong className="text-success">{(stock.row.totalCoins || 0).toLocaleString()}</strong> coins
+              <span className="text-muted">{stock.row.type === "super" ? " (Balance + Trade Account)" : " (Balance)"}</span>
             </p>
-            {field("Coins", stock.amount, (v) => setStock({ ...stock, amount: v }), { type: "number", min: 1 })}
+            {field("Add Coins", stock.amount, (v) => setStock({ ...stock, amount: v.replace(/\D/g, "") }), { inputMode: "numeric", placeholder: "e.g. 100000" })}
+            <p className="small text-muted mb-2">Coins go to (or come back from) the seller&apos;s Balance, which is part of the total for every seller type.</p>
             {field("Note (payment reference)", stock.note, (v) => setStock({ ...stock, note: v }), { maxLength: 200 })}
             <div className="d-flex gap-2 mt-2">
               <button className="btn btn-success flex-fill" disabled={busy} onClick={() => adjustStock(1)}>Add coins</button>
