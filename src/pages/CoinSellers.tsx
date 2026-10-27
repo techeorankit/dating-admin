@@ -43,7 +43,9 @@ const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
  */
 const CoinSellers = () => {
   const router = useRouter();
-  const { can, canSee } = usePermission();
+  const { can, canSee, loginType } = usePermission();
+  // sub-admins (staff) get a shorter Add reseller form
+  const isStaff = String(loginType || "").toUpperCase() === "STAFF";
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -181,7 +183,7 @@ const CoinSellers = () => {
   };
 
   const exportCsv = () => {
-    const head = ["Dream ID", "Nickname", "Seller name", "Account type", "Balance", "Trade Account", "Total Balance", "WhatsApp", "Parent agency", "Discount %", "Commission %", "Active"];
+    const head = ["Dream ID", "Nickname", "Seller name", "Account type", "Balance", "Trade Account", "Shown in app", "WhatsApp", "Parent agency", "Discount %", "Commission %", "Active"];
     const lines = rows.map((r) =>
       [r.user?.specialId || r.user?.uniqueId, r.user?.name, r.name, r.type === "super" ? "Super" : "Supplier", r.sellerCoins, r.tradeCoins, r.totalCoins, r.whatsapp, r.parentAgency, r.discountRate, r.commissionRate, r.isActive ? "Yes" : "No"]
         .map(csvCell)
@@ -238,7 +240,7 @@ const CoinSellers = () => {
                 <th>Nickname</th>
                 <th>Avatar</th>
                 <th>Account type</th>
-                <th title="Balance + Trade Account (only the switched-on ones); this is what the app shows">Total Balance</th>
+                <th title="What the seller has in the app (Balance, plus the Trade Account for a super supplier)">Balance</th>
                 <th>WhatsApp</th>
                 <th>Discount / Commission</th>
                 <th>Active</th>
@@ -346,14 +348,19 @@ const CoinSellers = () => {
               </div>
             </div>
             {field("WhatsApp / Phone Number", form.whatsapp, (v) => setForm({ ...form, whatsapp: v }), { placeholder: "+971 50 1234567", maxLength: 30 })}
-            <div className="row g-2">
-              <div className="col-6">{field("Discount Rate (%)", form.discountRate, (v) => setForm({ ...form, discountRate: v }), { type: "number", min: 0, max: 100 })}</div>
-              <div className="col-6">{field("Commission (%)", form.commissionRate, (v) => setForm({ ...form, commissionRate: v }), { type: "number", min: 0, max: 100 })}</div>
-            </div>
-            {field("Add Coins", form.coins, (v) => setForm({ ...form, coins: v.replace(/D/g, "") }), { inputMode: "numeric", placeholder: "e.g. 100000" })}
-            <p className="small text-muted mb-1">
-              Added to the seller&apos;s Balance. The app shows the total{form.type === "super" ? " (Balance + Trade Account)" : " (Balance)"}. The seller name is the user&apos;s nickname.
-            </p>
+            {/* discount, commission and opening coins are for the main admin only; staff never see them */}
+            {!isStaff && (
+              <>
+                <div className="row g-2">
+                  <div className="col-6">{field("Discount Rate (%)", form.discountRate, (v) => setForm({ ...form, discountRate: v }), { type: "number", min: 0, max: 100 })}</div>
+                  <div className="col-6">{field("Commission (%)", form.commissionRate, (v) => setForm({ ...form, commissionRate: v }), { type: "number", min: 0, max: 100 })}</div>
+                </div>
+                {field("Add Coins", form.coins, (v) => setForm({ ...form, coins: v.replace(/\D/g, "") }), { inputMode: "numeric", placeholder: "e.g. 100000" })}
+                <p className="small text-muted mb-1">
+                  Added to the seller&apos;s Balance. The app shows the total{form.type === "super" ? " (Balance + Trade Account)" : " (Balance)"}. The seller name is the user&apos;s nickname.
+                </p>
+              </>
+            )}
             <button className="btn w-100 fw-bold mt-2" style={{ borderRadius: 22, background: "linear-gradient(90deg,#FF9800,#FFC107)", color: "#2b1a00" }} disabled={busy} onClick={register}>
               {busy ? "Issuing…" : "Confirm & Issue Seller License"}
             </button>
