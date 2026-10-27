@@ -31,9 +31,9 @@ type Row = {
 
 type ResetAccount = "all" | "balance" | "trade";
 
-type Form = { uniqueId: string; type: "normal" | "super"; name: string; parentAgency: string; whatsapp: string; discountRate: string; commissionRate: string; initialStock: string; initialBalance: string };
+type Form = { uniqueId: string; type: "normal" | "super"; whatsapp: string; discountRate: string; commissionRate: string };
 
-const EMPTY: Form = { uniqueId: "", type: "normal", name: "", parentAgency: "", whatsapp: "", discountRate: "0", commissionRate: "0", initialStock: "0", initialBalance: "0" };
+const EMPTY: Form = { uniqueId: "", type: "normal", whatsapp: "", discountRate: "0", commissionRate: "0" };
 
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
@@ -80,11 +80,11 @@ const CoinSellers = () => {
     setBusy(true);
     try {
       const res: any = await apiInstanceFetch.post("api/admin/royal/seller/register", {
-        ...form,
+        uniqueId: form.uniqueId,
+        type: form.type,
+        whatsapp: form.whatsapp,
         discountRate: Number(form.discountRate || 0),
         commissionRate: Number(form.commissionRate || 0),
-        initialStock: Number(form.initialStock || 0),
-        initialBalance: Number(form.initialBalance || 0),
       });
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
@@ -317,17 +317,12 @@ const CoinSellers = () => {
                 <option value="super">Super supplier (super coin seller)</option>
               </select>
             </div>
-            {field("Seller / Exchange Name", form.name, (v) => setForm({ ...form, name: v }), { placeholder: "e.g. Dubai Fast Pay Reseller", maxLength: 60 })}
-            {field("Parent Agency", form.parentAgency, (v) => setForm({ ...form, parentAgency: v }), { placeholder: "e.g. Royal Falcon Media", maxLength: 60 })}
             {field("WhatsApp / Phone Number", form.whatsapp, (v) => setForm({ ...form, whatsapp: v }), { placeholder: "+971 50 1234567", maxLength: 30 })}
             <div className="row g-2">
               <div className="col-6">{field("Discount Rate (%)", form.discountRate, (v) => setForm({ ...form, discountRate: v }), { type: "number", min: 0, max: 100 })}</div>
               <div className="col-6">{field("Commission (%)", form.commissionRate, (v) => setForm({ ...form, commissionRate: v }), { type: "number", min: 0, max: 100 })}</div>
             </div>
-            <div className="row g-2">
-              <div className="col-6">{field("Initial Balance", form.initialBalance, (v) => setForm({ ...form, initialBalance: v }), { type: "number", min: 0 })}</div>
-              <div className="col-6">{field("Initial Trade Account", form.initialStock, (v) => setForm({ ...form, initialStock: v }), { type: "number", min: 0 })}</div>
-            </div>
+            <p className="small text-muted mb-1">The seller name is the user&apos;s nickname. Add coins after registering with the Coins button.</p>
             <button className="btn w-100 fw-bold mt-2" style={{ borderRadius: 22, background: "linear-gradient(90deg,#FF9800,#FFC107)", color: "#2b1a00" }} disabled={busy} onClick={register}>
               {busy ? "Issuing…" : "Confirm & Issue Seller License"}
             </button>
