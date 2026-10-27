@@ -322,13 +322,6 @@ const Sidebar = () => {
       onClick: handleOnClick,
     },
     {
-      name: "Families",
-      path: "/Families",
-      module: "Family",
-      navIcon: "bi bi-people-fill",
-      onClick: handleOnClick,
-    },
-    {
       name: "App Banners",
       path: "/Banners",
       module: "Banner",
@@ -392,6 +385,14 @@ const Sidebar = () => {
     },
   ];
 
+  //the app's agencies (guilds): owner + members (anchors)
+  const guild = [
+    { name: "Guild information", path: "/GuildInfo", module: "Family", navIcon: "bi bi-people-fill", onClick: handleOnClick },
+    { name: "Guild members", path: "/GuildMembers", module: "Family", navIcon: "bi bi-person-lines-fill", onClick: handleOnClick },
+    { name: "Anchor operation record", path: "/GuildOperations", module: "Family", navIcon: "bi bi-journal-text", onClick: handleOnClick },
+    { name: "Guild daily reward record", path: "/GuildRewards", module: "Family", navIcon: "bi bi-cash-coin", onClick: handleOnClick },
+  ];
+
   const staffManagement = [
     {
       name: "Roles",
@@ -432,6 +433,7 @@ const Sidebar = () => {
 
   const visibleGeneral = filterMenu(genralMenu);
   const visibleHostAndAgency = filterMenu(hostAndAgency);
+  const visibleGuild = filterMenu(guild);
   const visibleStaffManagement = filterMenu(staffManagement);
   const visibleLanguageManagement = filterMenu(languageManagement);
   const visibleGiftAndRewards = filterMenu(giftAndRewards);
@@ -558,6 +560,12 @@ const Sidebar = () => {
                     </>
                   );
                 })}
+
+                {visibleGuild.length > 0 && <p className="navTitle">Guild (Agency)</p>}
+
+                {visibleGuild.map((res: any) => (
+                  <Navigator key={res.path} name={res.name} path={res.path} navIcon={res.navIcon} onClick={res.onClick} />
+                ))}
 
                 {visibleStaffManagement.length > 0 && (
                   <p className="navTitle">STAFF MANAGEMENT</p>
