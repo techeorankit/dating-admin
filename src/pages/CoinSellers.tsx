@@ -292,7 +292,6 @@ const CoinSellers = () => {
                     </td>
                     <td>
                       <div className="d-flex gap-1 justify-content-center">
-                        {editable && <button className="btn btn-sm btn-outline-primary" onClick={() => setEdit({ ...r })}>Edit</button>}
                         {editable && <button className="btn btn-sm btn-outline-success" onClick={() => setStock({ row: r, amount: "", note: "", account: "balance" })}>Coins</button>}
                         {editable && <button className="btn btn-sm btn-outline-danger" onClick={() => setReset({ row: r, mode: "reset", account: "all", amount: "", note: "" })}>Reset</button>}
                         {deletable && <button className="btn btn-sm btn-danger" onClick={() => setRemove(r)}>Delete</button>}
@@ -430,52 +429,13 @@ const CoinSellers = () => {
         <DialogTitle sx={{ fontWeight: 700 }}>Coin reset · {reset?.row.user?.name}</DialogTitle>
         {reset && (
           <DialogContent dividers>
-            <div className="btn-group w-100 mb-2" role="group">
-              {([["reset", "Reset to 0"], ["delete", "Delete coins"]] as const).map(([m, label]) => (
-                <button key={m} type="button" className={`btn btn-sm ${reset.mode === m ? "btn-danger" : "btn-outline-danger"}`}
-                  onClick={() => setReset({ ...reset, mode: m, account: m === "delete" && reset.account === "all" ? "balance" : reset.account })}>
-                  {label}
-                </button>
-              ))}
+            {/* only the coins and one button: everything (Balance + Trade Account) goes to 0 */}
+            <div className="text-center py-2">
+              <div className="small text-muted">Coins</div>
+              <div className="fw-bold text-danger" style={{ fontSize: 30 }}>{((reset.row.sellerCoins || 0) + (reset.row.tradeCoins || 0)).toLocaleString()}</div>
             </div>
-            <div className="btn-group w-100 mb-2" role="group">
-              {(["all", "balance", "trade"] as const)
-                .filter((a) => reset.mode === "reset" || a !== "all")
-                .map((a) => (
-                  <button key={a} type="button" className={`btn btn-sm ${reset.account === a ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => setReset({ ...reset, account: a })}>
-                    {a === "all" ? "Both" : a === "balance" ? `Balance (${(reset.row.sellerCoins || 0).toLocaleString()})` : `Trade Account (${(reset.row.tradeCoins || 0).toLocaleString()})`}
-                  </button>
-                ))}
-            </div>
-            {reset.mode === "delete" ? (
-              <>
-                {field("Coins to delete", reset.amount, (v) => setReset({ ...reset, amount: v }), {
-                  type: "number",
-                  min: 1,
-                  max: reset.account === "balance" ? reset.row.sellerCoins || 0 : reset.row.tradeCoins || 0,
-                  placeholder: "e.g. 5000",
-                })}
-                <p className="small text-muted mb-2">
-                  Removes only this many coins from the {reset.account === "balance" ? "Balance" : "Trade Account"}; the rest stays. Saved in the seller&apos;s records.
-                </p>
-              </>
-            ) : (
-            <p className="small mb-2">
-              {(reset.account !== "trade" ? reset.row.sellerCoins || 0 : 0) + (reset.account !== "balance" ? reset.row.tradeCoins || 0 : 0) > 0 ? (
-                <>
-                  <strong className="text-danger">
-                    {((reset.account !== "trade" ? reset.row.sellerCoins || 0 : 0) + (reset.account !== "balance" ? reset.row.tradeCoins || 0 : 0)).toLocaleString()}
-                  </strong>{" "}
-                  coins will be set to 0. The reset is saved in the seller&apos;s records and cannot be undone (add coins again if needed).
-                </>
-              ) : (
-                <span className="text-muted">Already at 0.</span>
-              )}
-            </p>
-            )}
-            {field("Reason (optional)", reset.note, (v) => setReset({ ...reset, note: v }), { maxLength: 200, placeholder: "e.g. Licence closed" })}
-            <button className="btn btn-danger w-100 mt-2" style={{ borderRadius: 22 }} disabled={busy} onClick={resetCoins}>
-              {busy ? "Saving…" : reset.mode === "delete" ? "Delete coins" : "Reset coins to 0"}
+            <button className="btn btn-danger w-100 mt-2" style={{ borderRadius: 22 }} disabled={busy || (reset.row.sellerCoins || 0) + (reset.row.tradeCoins || 0) === 0} onClick={resetCoins}>
+              {busy ? "Resetting…" : "Reset"}
             </button>
           </DialogContent>
         )}
