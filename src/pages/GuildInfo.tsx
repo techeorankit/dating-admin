@@ -1,14 +1,21 @@
 import RootLayout from "@/component/layout/Layout";
 import Title from "@/extra/Title";
+import ToggleSwitch from "@/extra/TogggleSwitch";
 import { usePermission } from "@/context/PermissionContext";
 import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
 import { getImageUrl } from "@/utils/getImageUrl";
+import { formatCoins } from "@/utils/number";
+import { basePath } from "@/utils/config";
+import { getDefaultCurrency } from "@/store/settingSlice";
+import { RootStore } from "@/store/store";
+import countriesData from "@/api/countries.json";
 import { FilterInput, Pager, downloadCsv, fmtTime } from "@/component/guild/GuildUi";
 import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useRouter } from "next/router";
-import React, { useCallback, useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 type Guild = {
   _id: string;
@@ -18,18 +25,47 @@ type Guild = {
   hasGuild: boolean;
   name: string;
   image: string;
-  announcement: string;
   memberCount: number;
-  maxMembers: number;
   isBlock: boolean;
   level: number;
   ownerDream: string;
   owner: { name?: string; image?: string } | null;
+  commission: number;
+  email: string;
+  countryCode: number;
+  mobileNumber: number;
+  whatsapp: string;
+  country: string;
+  countryFlagImage: string;
+  description: string;
+  totalHosts: number;
+  hostCoins: number;
+  totalEarnings: number;
+  netAvailableEarnings: number;
   createdAt: string;
 };
-type Filters = { guildId: string; name: string; ownerDream: string };
-type Form = { _id?: string; kind?: Guild["kind"]; ownerDream: string; name: string; file: File | null; preview: string };
-const NONE: Filters = { guildId: "", name: "", ownerDream: "" };
+type Filters = { guildId: string; name: string; ownerDream: string; isBlock: string };
+type Form = {
+  _id?: string;
+  kind?: Guild["kind"];
+  ownerDream: string;
+  name: string;
+  file: File | null;
+  preview: string;
+  commission: string;
+  countryCode: string;
+  mobileNumber: string;
+  whatsapp: string;
+  country: string;
+  description: string;
+};
+const NONE: Filters = { guildId: "", name: "", ownerDream: "", isBlock: "" };
+
+const COUNTRIES = (countriesData as any[])
+  .filter((c) => c?.name?.common && c?.flags?.png)
+  .map((c) => ({ name: c.name.common as string, flag: c.flags.png as string }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+const flagOf = (country: string) => COUNTRIES.find((c) => c.name.toLowerCase() === country.trim().toLowerCase())?.flag || "";
 
 const query = (f: Filters, start: number, limit: number) => {
   const q = new URLSearchParams({ start: String(start), limit: String(limit) });
@@ -38,12 +74,14 @@ const query = (f: Filters, start: number, limit: number) => {
 };
 
 /**
- * Guild → Guild information management: every agency (the Agency page) with its guild page in the app, plus guilds
- * made in the app. New makes an agency and its guild; Delete removes both.
+ * Guild → Guild information management: every agency (with the Agency page's columns, enable/disable and edit)
+ * and its guild page in the app, plus guilds made in the app. New makes an agency and its guild; Delete removes both.
  */
 const GuildInfo = () => {
   const router = useRouter();
+  const dispatch = useDispatch();
   const { can, canSee } = usePermission();
+  const { defaultCurrency } = useSelector((state: RootStore) => state.setting);
   const [filters, setFilters] = useState<Filters>(NONE);
   const [applied, setApplied] = useState<Filters>(NONE);
   const [rows, setRows] = useState<Guild[]>([]);
@@ -54,10 +92,17 @@ const GuildInfo = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
+  const cur = defaultCurrency?.symbol || "";
+  const canEdit = can("Family", "Edit");
+  const canDelete = can("Family", "Delete");
 
   useEffect(() => {
     if (!canSee("Family")) router.push("/not-authorized");
   }, [canSee, router]);
+
+  useEffect(() => {
+    dispatch(getDefaultCurrency());
+  }, [dispatch]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -75,11 +120,28 @@ const GuildInfo = () => {
 
   useEffect(() => load(), [load]);
 
-  const search = () => {
+  const search = (next: Filters = filters) => {
     setPage(1);
-    setApplied({ ...filters });
+    setApplied({ ...next });
   };
   const chosen = rows.filter((r) => selected.includes(r._id));
+
+  const blank: Form = { ownerDream: "", name: "", file: null, preview: "", commission: "", countryCode: "", mobileNumber: "", whatsapp: "", country: "", description: "" };
+  const openEdit = (g: Guild) =>
+    setForm({
+      _id: g._id,
+      kind: g.kind,
+      ownerDream: g.ownerDream,
+      name: g.name,
+      file: null,
+      preview: g.image ? getImageUrl(g.image) || "" : "",
+      commission: g.commission ? String(g.commission) : "",
+      countryCode: g.countryCode ? String(g.countryCode) : "",
+      mobileNumber: g.mobileNumber ? String(g.mobileNumber) : "",
+      whatsapp: g.whatsapp || "",
+      country: g.country ? COUNTRIES.find((c) => c.name.toLowerCase() === g.country.toLowerCase())?.name || g.country : "",
+      description: g.description || "",
+    });
 
   const save = async () => {
     if (!form) return;
@@ -87,9 +149,22 @@ const GuildInfo = () => {
     if (!form._id) data.append("ownerDream", form.ownerDream.trim());
     data.append("name", form.name.trim());
     if (form.file) data.append("image", form.file);
+    if (form.kind === "agency") {
+      data.append("commission", form.commission.trim());
+      data.append("countryCode", form.countryCode.trim());
+      data.append("mobileNumber", form.mobileNumber.trim());
+      data.append("whatsapp", form.whatsapp.trim());
+      data.append("description", form.description.trim());
+      if (form.country.trim()) {
+        data.append("country", form.country.trim());
+        if (flagOf(form.country)) data.append("countryFlagImage", flagOf(form.country));
+      }
+    }
     setBusy(true);
     try {
-      const res: any = form._id ? await apiInstanceFetch.patch(`api/admin/royal/guild/revise?id=${form._id}&kind=${form.kind}`, data) : await apiInstanceFetch.post("api/admin/royal/guild/create", data);
+      const res: any = form._id
+        ? await apiInstanceFetch.patch(`api/admin/royal/guild/revise?id=${form._id}&kind=${form.kind}`, data)
+        : await apiInstanceFetch.post("api/admin/royal/guild/create", data);
       setToast(res?.status ? "success" : "error", res?.message || "Done");
       if (res?.status) {
         setForm(null);
@@ -99,6 +174,19 @@ const GuildInfo = () => {
       setToast("error", e?.message || "Failed");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const toggleBlock = async (g: Guild) => {
+    const next = !g.isBlock;
+    setRows((list) => list.map((r) => (r._id === g._id ? { ...r, isBlock: next } : r)));
+    try {
+      const res: any = await apiInstanceFetch.patch(`api/admin/royal/guild/block?id=${g._id}`, { isBlock: next });
+      setToast(res?.status ? "success" : "error", res?.message || "Done");
+      if (!res?.status) load();
+    } catch (e: any) {
+      setToast("error", e?.message || "Failed");
+      load();
     }
   };
 
@@ -122,43 +210,62 @@ const GuildInfo = () => {
     load();
   };
 
+  const manageHosts = (g: Guild) => {
+    try {
+      localStorage.setItem("agencyData", JSON.stringify({ ...g, _id: g._id, agencyCode: g.agencyCode }));
+    } catch {}
+    router.push({ pathname: "/Host/AgencyWiseHost", query: { id: g._id } });
+  };
+
   const exportAll = async () => {
     try {
       const res: any = await apiInstanceFetch.get(`api/admin/royal/guild/list?${query(applied, 1, 5000)}`);
       const list: Guild[] = res?.data?.rows || [];
-      downloadCsv("guilds", ["ID", "Guild ID", "Agency code", "Guild name", "Owner Dream ID", "Owner", "Level", "Members", "Photo", "Created"], list.map((g) => [g._id, g.familyId, g.agencyCode, g.name, g.ownerDream, g.owner?.name, g.level, g.memberCount, g.image ? getImageUrl(g.image) : "", fmtTime(g.createdAt)]));
+      downloadCsv(
+        "guilds",
+        ["Guild ID", "Agency code", "Guild name", "Owner Dream ID", "Owner", "Level", "Members", "Commission (%)", "Email", "Mobile", "WhatsApp", "Country", "Total host", "Host coin", `Total earning (${cur})`, `Net available earning (${cur})`, "Status", "Photo", "Created"],
+        list.map((g) => [
+          g.familyId, g.agencyCode, g.name, g.ownerDream, g.owner?.name, g.level, g.memberCount, g.commission, g.email,
+          g.countryCode && g.mobileNumber ? `+${g.countryCode} ${g.mobileNumber}` : "", g.whatsapp, g.country, g.totalHosts, g.hostCoins,
+          g.totalEarnings, g.netAvailableEarnings, g.kind === "agency" ? (g.isBlock ? "Disabled" : "Enabled") : "", g.image ? getImageUrl(g.image) : "", fmtTime(g.createdAt),
+        ]),
+      );
     } catch (e: any) {
       setToast("error", e?.message || "Export failed");
     }
   };
 
   const pick = (file: File | null) => form && setForm({ ...form, file, preview: file ? URL.createObjectURL(file) : form.preview });
+  const columns = 18 + (canEdit || canDelete ? 1 : 0);
+  const countryOptions = useMemo(() => COUNTRIES.map((c) => <option key={c.name} value={c.name} />), []);
 
   return (
     <div className="userPage">
       <Title name="Guild information management" />
       <div className="d-flex flex-wrap gap-3 mb-2">
-        <FilterInput label="Guild ID" value={filters.guildId} onChange={(v) => setFilters({ ...filters, guildId: v })} onEnter={search} />
-        <FilterInput label="Guild name" value={filters.name} onChange={(v) => setFilters({ ...filters, name: v })} onEnter={search} />
-        <FilterInput label="Owner Dream ID" value={filters.ownerDream} onChange={(v) => setFilters({ ...filters, ownerDream: v })} onEnter={search} />
-        <button className="btn btn-sm btn-primary px-3" onClick={search}><i className="bi bi-search me-1" />Search</button>
+        <FilterInput label="Guild ID / Agency code" value={filters.guildId} onChange={(v) => setFilters({ ...filters, guildId: v })} onEnter={() => search()} />
+        <FilterInput label="Guild name" value={filters.name} onChange={(v) => setFilters({ ...filters, name: v })} onEnter={() => search()} />
+        <FilterInput label="Owner Dream ID" value={filters.ownerDream} onChange={(v) => setFilters({ ...filters, ownerDream: v })} onEnter={() => search()} />
+        <div className="d-flex align-items-center gap-2">
+          <label className="fw-semibold small text-nowrap">Status</label>
+          <select className="form-select form-select-sm" style={{ width: 140 }} value={filters.isBlock} onChange={(e) => { const next = { ...filters, isBlock: e.target.value }; setFilters(next); search(next); }}>
+            <option value="">All</option>
+            <option value="false">Enabled</option>
+            <option value="true">Disabled</option>
+          </select>
+        </div>
+        <button className="btn btn-sm btn-primary px-3" onClick={() => search()}><i className="bi bi-search me-1" />Search</button>
         <button className="btn btn-sm btn-outline-secondary px-3" onClick={() => { setFilters(NONE); setApplied(NONE); setPage(1); }}><i className="bi bi-arrow-clockwise me-1" />Reset</button>
       </div>
 
       <div className="d-flex gap-2 mb-2">
         {can("Family", "Create") && (
-          <button className="btn btn-sm btn-outline-primary" onClick={() => setForm({ ownerDream: "", name: "", file: null, preview: "" })}>
+          <button className="btn btn-sm btn-outline-primary" onClick={() => setForm({ ...blank })}>
             <i className="bi bi-plus-lg me-1" />New
           </button>
         )}
-        {can("Family", "Edit") && (
-          <button className="btn btn-sm btn-outline-success" disabled={chosen.length !== 1} title="Select one guild"
-            onClick={() => { const g = chosen[0]; setForm({ _id: g._id, kind: g.kind, ownerDream: g.ownerDream, name: g.name, file: null, preview: g.image ? getImageUrl(g.image) || "" : "" }); }}>
-            <i className="bi bi-pencil me-1" />Revise
-          </button>
-        )}
-        {can("Family", "Delete") && (
-          <button className="btn btn-sm btn-outline-danger" disabled={!chosen.length || busy} onClick={() => remove(chosen)}><i className="bi bi-trash me-1" />Delete</button>
+        {canDelete && (
+          <button className="btn btn-sm btn-outline-danger" disabled={!chosen.length || busy} onClick={() => remove(chosen)}><i className="bi bi-trash me-1" />Delete selected</button>
         )}
         <button className="btn btn-sm btn-outline-warning" onClick={exportAll}><i className="bi bi-download me-1" />Export</button>
         <button className="btn btn-sm btn-light border ms-auto rounded-circle" onClick={load} aria-label="Refresh"><i className="bi bi-arrow-repeat" /></button>
@@ -168,61 +275,125 @@ const GuildInfo = () => {
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0 text-center small">
             <thead className="table-light">
-              <tr>
+              <tr className="text-nowrap">
                 <th><input type="checkbox" className="form-check-input" aria-label="Select all" checked={rows.length > 0 && selected.length === rows.length} onChange={(e) => setSelected(e.target.checked ? rows.map((r) => r._id) : [])} /></th>
-                <th>ID</th>
+                <th>No</th>
+                <th>Agency</th>
                 <th>Guild ID</th>
-                <th>Guild name</th>
                 <th>Owner Dream ID</th>
                 <th>Level</th>
                 <th>Members</th>
-                <th>Photo</th>
-                <th>Created</th>
-                {can("Family", "Delete") && <th>Operate</th>}
+                <th>Commission (%)</th>
+                <th>Email</th>
+                <th>Mobile Number</th>
+                <th>WhatsApp</th>
+                <th>Country</th>
+                <th>Total Host</th>
+                <th>Host Coin</th>
+                <th>Total Earning ({cur})</th>
+                <th>Net Available Earning ({cur})</th>
+                <th>Created At</th>
+                <th title="Disabled agencies are blocked, as on the Agency page">Enable / Disable</th>
+                {(canEdit || canDelete) && <th>Action</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={10} className="p-4">Loading…</td></tr>
+                <tr><td colSpan={columns} className="p-4">Loading…</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={10} className="p-4 text-muted">No guilds.</td></tr>
+                <tr><td colSpan={columns} className="p-4 text-muted">No guilds.</td></tr>
               ) : (
-                rows.map((g) => (
-                  <tr key={g._id} className={selected.includes(g._id) ? "table-active" : ""}>
-                    <td><input type="checkbox" className="form-check-input" aria-label={`Select ${g.name}`} checked={selected.includes(g._id)} onChange={(e) => setSelected(e.target.checked ? [...selected, g._id] : selected.filter((x) => x !== g._id))} /></td>
-                    <td className="text-muted">{g._id}</td>
-                    <td>
-                      {g.familyId}
-                      {g.agencyCode && g.agencyCode !== g.familyId && <div className="text-muted">{g.agencyCode}</div>}
-                      {g.kind === "agency" && !g.hasGuild && <div><span className="badge bg-light text-secondary border">no guild page</span></div>}
-                    </td>
-                    <td>
-                      {g.name}
-                      {g.isBlock && <div><span className="badge bg-danger-subtle text-danger">blocked</span></div>}
-                    </td>
-                    <td>
-                      {g.ownerDream}
-                      {g.owner?.name && <div className="text-muted">{g.owner.name}</div>}
-                    </td>
-                    <td>{g.level}</td>
-                    <td>{g.memberCount}</td>
-                    <td>
-                      {g.image || g.owner?.image ? (
-                        <img src={getImageUrl(g.image || g.owner?.image || "")} alt="" width={64} height={64} style={{ objectFit: "cover", borderRadius: 4 }} />
-                      ) : (
-                        <div className="d-inline-flex align-items-center justify-content-center text-white fw-bold" style={{ width: 64, height: 64, background: "#3b4a5a", fontSize: 28 }}>{(g.name || "?").slice(0, 1).toUpperCase()}</div>
-                      )}
-                    </td>
-                    <td className="text-nowrap">{fmtTime(g.createdAt)}</td>
-                    {can("Family", "Delete") && (
+                rows.map((g, i) => {
+                  const agency = g.kind === "agency";
+                  return (
+                    <tr key={g._id} className={selected.includes(g._id) ? "table-active" : ""}>
+                      <td><input type="checkbox" className="form-check-input" aria-label={`Select ${g.name}`} checked={selected.includes(g._id)} onChange={(e) => setSelected(e.target.checked ? [...selected, g._id] : selected.filter((x) => x !== g._id))} /></td>
+                      <td>{(page - 1) * size + i + 1}</td>
                       <td>
-                        <button className="btn btn-sm btn-outline-danger" disabled={busy} onClick={() => remove([g])} aria-label={`Delete ${g.name}`}>
-                          <i className="bi bi-trash me-1" />Delete
-                        </button>
+                        <div className="d-flex align-items-center gap-2 text-start" style={{ minWidth: 200 }}>
+                          <img
+                            src={getImageUrl(g.image || g.owner?.image || "") || `${basePath}/images/male.png`}
+                            alt=""
+                            width={48}
+                            height={48}
+                            style={{ objectFit: "cover", borderRadius: "50%", flexShrink: 0 }}
+                            onError={(e: any) => { e.target.onerror = null; e.target.src = `${basePath}/images/male.png`; }}
+                          />
+                          <div>
+                            <div className="fw-semibold">{g.name}</div>
+                            <div className="text-muted">{g.agencyCode || "App guild"}</div>
+                          </div>
+                        </div>
                       </td>
-                    )}
-                  </tr>
-                ))
+                      <td>
+                        {g.hasGuild || !agency ? g.familyId : <span className="badge bg-light text-secondary border">no guild page</span>}
+                      </td>
+                      <td>
+                        {g.ownerDream || "—"}
+                        {g.owner?.name && <div className="text-muted">{g.owner.name}</div>}
+                      </td>
+                      <td>{g.level}</td>
+                      <td>{g.memberCount}</td>
+                      <td>{agency ? `${formatCoins(g.commission)} %` : "—"}</td>
+                      <td className="text-lowercase">{g.email || "—"}</td>
+                      <td className="text-nowrap">{g.countryCode && g.mobileNumber ? `+${g.countryCode} ${g.mobileNumber}` : "—"}</td>
+                      <td className="text-nowrap">{g.whatsapp || "—"}</td>
+                      <td>
+                        {g.country ? (
+                          <div className="d-flex align-items-center justify-content-center gap-2 text-capitalize text-nowrap">
+                            {(g.countryFlagImage || flagOf(g.country)) && (
+                              <img src={g.countryFlagImage || flagOf(g.country)} alt="" width={24} height={24} style={{ objectFit: "cover", borderRadius: "50%", border: "1px solid #ccc" }} onError={(e: any) => { e.target.style.display = "none"; }} />
+                            )}
+                            {g.country}
+                          </div>
+                        ) : "—"}
+                      </td>
+                      <td>{agency ? g.totalHosts : "—"}</td>
+                      <td className="text-nowrap">
+                        {agency ? (
+                          <span className="d-inline-flex align-items-center gap-1">
+                            <img src={`${basePath}/images/coin.webp`} alt="" width={18} height={18} style={{ objectFit: "contain" }} />
+                            {formatCoins(g.hostCoins)}
+                          </span>
+                        ) : "—"}
+                      </td>
+                      <td className="text-nowrap">{agency ? `${formatCoins(g.totalEarnings)} ${cur}` : "—"}</td>
+                      <td className="text-nowrap">{agency ? `${formatCoins(g.netAvailableEarnings)} ${cur}` : "—"}</td>
+                      <td className="text-nowrap">{fmtTime(g.createdAt)}</td>
+                      <td>
+                        {agency ? (
+                          <div className="d-flex flex-column align-items-center gap-1">
+                            {canEdit ? (
+                              <span title={g.isBlock ? "Disabled — click to enable" : "Enabled — click to disable"}>
+                                <ToggleSwitch value={!g.isBlock} onClick={() => toggleBlock(g)} />
+                              </span>
+                            ) : null}
+                            <span className={`badge ${g.isBlock ? "bg-danger-subtle text-danger" : "bg-success-subtle text-success"}`}>{g.isBlock ? "Disabled" : "Enabled"}</span>
+                          </div>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+                      {(canEdit || canDelete) && (
+                        <td>
+                          <div className="d-flex justify-content-center gap-1 text-nowrap">
+                            {agency && canSee("Agency") && (
+                              <button className="btn btn-sm btn-outline-secondary" onClick={() => manageHosts(g)} title="Manage Host"><i className="bi bi-people" /></button>
+                            )}
+                            {canEdit && (
+                              <button className="btn btn-sm btn-outline-success" onClick={() => openEdit(g)}><i className="bi bi-pencil me-1" />Edit</button>
+                            )}
+                            {canDelete && (
+                              <button className="btn btn-sm btn-outline-danger" disabled={busy} onClick={() => remove([g])} aria-label={`Delete ${g.name}`}>
+                                <i className="bi bi-trash me-1" />Delete
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -230,9 +401,9 @@ const GuildInfo = () => {
       </div>
       <Pager total={total} page={page} size={size} onPage={setPage} onSize={(s) => { setSize(s); setPage(1); }} />
 
-      <Dialog open={Boolean(form)} onClose={() => !busy && setForm(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 3 } }}>
+      <Dialog open={Boolean(form)} onClose={() => !busy && setForm(null)} fullWidth maxWidth={form?.kind === "agency" ? "sm" : "xs"} PaperProps={{ sx: { borderRadius: 3 } }}>
         <DialogTitle sx={{ fontWeight: 700, display: "flex", alignItems: "center" }}>
-          {form?._id ? "Revise guild" : "New guild"}
+          {form?._id ? (form.kind === "agency" ? "Edit agency" : "Edit guild") : "New guild"}
           <IconButton sx={{ ml: "auto" }} onClick={() => setForm(null)} aria-label="Close"><CloseIcon /></IconButton>
         </DialogTitle>
         {form && (
@@ -240,8 +411,40 @@ const GuildInfo = () => {
             <label className="form-label small fw-semibold mb-1">Owner Dream ID</label>
             <input className="form-control mb-1" value={form.ownerDream} disabled={Boolean(form._id)} placeholder="e.g. 1158170" onChange={(e) => setForm({ ...form, ownerDream: e.target.value })} />
             {!form._id && <div className="small text-muted mb-2">The owner must not be in another guild. The new guild also shows on the Agency page. To change the owner, use Guild members → Revise.</div>}
-            <label className="form-label small fw-semibold mb-1 mt-1">Guild name</label>
+            <label className="form-label small fw-semibold mb-1 mt-1">{form.kind === "agency" ? "Agency / guild name" : "Guild name"}</label>
             <input className="form-control mb-2" maxLength={30} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+
+            {form.kind === "agency" && (
+              <div className="row g-2 mb-2">
+                <div className="col-6">
+                  <label className="form-label small fw-semibold mb-1">Commission (%)</label>
+                  <input className="form-control" type="number" min={1} max={100} value={form.commission} onChange={(e) => setForm({ ...form, commission: e.target.value })} />
+                </div>
+                <div className="col-6">
+                  <label className="form-label small fw-semibold mb-1">Country</label>
+                  <input className="form-control" list="guild-countries" value={form.country} placeholder="e.g. India" onChange={(e) => setForm({ ...form, country: e.target.value })} />
+                  <datalist id="guild-countries">{countryOptions}</datalist>
+                </div>
+                <div className="col-4">
+                  <label className="form-label small fw-semibold mb-1">Country code</label>
+                  <input className="form-control" inputMode="numeric" placeholder="91" value={form.countryCode} onChange={(e) => setForm({ ...form, countryCode: e.target.value.replace(/\D/g, "") })} />
+                </div>
+                <div className="col-8">
+                  <label className="form-label small fw-semibold mb-1">Mobile number</label>
+                  <input className="form-control" inputMode="numeric" value={form.mobileNumber} onChange={(e) => setForm({ ...form, mobileNumber: e.target.value.replace(/\D/g, "") })} />
+                </div>
+                <div className="col-12">
+                  <label className="form-label small fw-semibold mb-1">WhatsApp</label>
+                  <input className="form-control" placeholder="+91 98765 43210" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
+                </div>
+                <div className="col-12">
+                  <label className="form-label small fw-semibold mb-1">Description</label>
+                  <textarea className="form-control" rows={2} maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                </div>
+                <div className="col-12 small text-muted">Login email and password are changed on the Agency page.</div>
+              </div>
+            )}
+
             <label className="form-label small fw-semibold mb-1">Photo</label>
             <div className="d-flex align-items-center gap-2">
               {form.preview && <img src={form.preview} alt="" width={48} height={48} style={{ objectFit: "cover", borderRadius: 4 }} />}
