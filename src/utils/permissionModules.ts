@@ -66,7 +66,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
       { module: "Medal", label: "Medals", description: "Medals, award and revoke" },
       { module: "Moment", label: "Moments", description: "Hide or delete moments" },
       { module: "Family", label: "Families", description: "Agency (family) pages in the app" },
-      { module: "Banner", label: "App Banners", description: "Party tab banner carousel: add, change, hide, delete" },
+      { module: "Banner", label: "App Banners", description: "Party & Message banners: add, dates, change, hide, delete" },
       { module: "Announcement", label: "Official Notices", description: "Official announcements" },
       { module: "Royal Settings", label: "Royal Settings", description: "Levels, rewards and other app settings" },
     ],
