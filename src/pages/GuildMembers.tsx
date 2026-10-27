@@ -224,13 +224,8 @@ const GuildMembers = () => {
               </div>
             )}
             <div className="mb-2" />
-            <label className="form-label small fw-semibold mb-1">Anchor Dream ID</label>
+            <label className="form-label small fw-semibold mb-1">Dream ID</label>
             <input className="form-control mb-2" value={add.dreamId} placeholder="must not be in another guild" onChange={(e) => setAdd({ ...add, dreamId: e.target.value })} />
-            <label className="form-label small fw-semibold mb-1">Role</label>
-            <select className="form-select" value={add.role} onChange={(e) => setAdd({ ...add, role: e.target.value as "member" | "admin" })}>
-              <option value="member">Guild member</option>
-              <option value="admin">Guild admin</option>
-            </select>
             <button className="btn btn-primary w-100 mt-3" disabled={busy || !add.guild || !add.dreamId.trim()}
               onClick={() => add.guild && send(() => apiInstanceFetch.post("api/admin/royal/guild/member/add", { id: add.guild!._id, kind: add.guild!.kind, dreamId: add.dreamId.trim(), role: add.role }), () => setAdd(null))}>
               {busy ? "Saving…" : "Add"}
