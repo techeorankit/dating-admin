@@ -22,6 +22,7 @@ type Task = {
   guildOnly: boolean;
   isActive: boolean;
   sort: number;
+  level: number | null;
   rewards: Reward[];
   claims: number;
   claimsToday: number;
@@ -29,13 +30,17 @@ type Task = {
 type Option = { _id: string; name: string; image?: string; isActive?: boolean };
 type Options = { frames: Option[]; entries: Option[]; medals: Option[] };
 type RewardForm = { type: RewardType; coins: string; minCoins: string; maxCoins: string; itemId: string; medalId: string; days: string };
-type Form = { _id?: string; title: string; description: string; period: "daily" | "weekly"; minutes: string; guildOnly: boolean; isActive: boolean; sort: string; rewards: RewardForm[] };
+type Form = { _id?: string; level: string; title: string; description: string; period: "daily" | "weekly"; minutes: string; guildOnly: boolean; isActive: boolean; rewards: RewardForm[] };
 type Claim = { _id: string; user: { name: string; dreamId: string }; guild: { guildId: string; name: string } | null; taskTitle: string; period: string; periodKey: string; minutes: number; given: { type: string; name: string; days?: number }[]; coins: number; status: string; createdAt: string };
 type HostRow = { _id: string; day: string; minutes: number; user: { name: string; dreamId: string }; guild: { guildId: string; name: string } | null; updatedAt: string };
 
 const TYPE_LABEL: Record<RewardType, string> = { coins: "Coins", giftbox: "Gift box", frame: "Room frame", entry: "Entry effect", medal: "Medal" };
 const TYPE_ICON: Record<RewardType, string> = { coins: "🪙", giftbox: "🎁", frame: "🖼️", entry: "✨", medal: "🏅" };
 const blankReward = (type: RewardType = "coins"): RewardForm => ({ type, coins: "500", minCoins: "100", maxCoins: "1000", itemId: "", medalId: "", days: type === "medal" ? "7" : "3" });
+// badge colour per level, Lv.1 → Lv.5
+const LEVEL_COLORS = ["#d7f0ff", "#c8f7d4", "#fff1a8", "#ffd6a5", "#ffc2d1"];
+//"1 hour", "2 hours 30 minutes", "45 minutes" for default level titles
+const spoken = (m: number) => [Math.floor(m / 60) && `${Math.floor(m / 60)} hour${Math.floor(m / 60) > 1 ? "s" : ""}`, m % 60 && `${m % 60} minutes`].filter(Boolean).join(" ");
 const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
 
 const rewardText = (r: Reward) =>
@@ -46,7 +51,8 @@ const rewardText = (r: Reward) =>
       : `${r.name || TYPE_LABEL[r.type]} · ${r.type === "medal" && !r.days ? "permanent" : `${r.days} day(s)`}`;
 
 /**
- * Guild → Guild Reward: host timing tasks. Minutes on a party-room mic seat are counted every minute; a task pays
+ * Guild → Room Reward: host timing in levels Lv.1–Lv.5 per period. Minutes on a party-room mic seat are counted every
+ * minute; levels are claimed in order (Lv.1 first) and each pays
  * coins, a gift box (random coins), a room frame, an entry effect or a medal once its minutes are reached today /
  * this week. Hosts claim them from the trophy in the room.
  */
@@ -78,6 +84,16 @@ const GuildReward = () => {
 
   useEffect(() => loadTasks(), [loadTasks]);
 
+  //first free level of a period, with a little more mic time than the level below it
+  const nextLevel = (period: Form["period"]) => {
+    const used = tasks.filter((t) => t.period === period && t.level).map((t) => t.level as number);
+    const level = [1, 2, 3, 4, 5].find((l) => !used.includes(l)) || 5;
+    const below = tasks.filter((t) => t.period === period && (t.level || 0) < level).sort((a, b) => (b.level || 0) - (a.level || 0))[0];
+    const minutes = below ? below.minutes + 60 : 30;
+    return { level: String(level), minutes: String(minutes), title: spoken(minutes) };
+  };
+  const tracks = (["daily", "weekly"] as const).map((p) => ({ period: p, count: tasks.filter((t) => t.period === p && t.level).length }));
+
   const openForm = (t?: Task) =>
     setForm(
       t
@@ -89,7 +105,7 @@ const GuildReward = () => {
             minutes: String(t.minutes),
             guildOnly: t.guildOnly,
             isActive: t.isActive,
-            sort: String(t.sort || 0),
+            level: String(t.level || ""),
             rewards: t.rewards.map((r) => ({
               type: r.type,
               coins: String(r.coins || ""),
@@ -100,7 +116,7 @@ const GuildReward = () => {
               days: String(r.days ?? ""),
             })),
           }
-        : { title: "", description: "", period: "daily", minutes: "60", guildOnly: true, isActive: true, sort: String(tasks.length + 1), rewards: [blankReward()] },
+        : { ...nextLevel("daily"), description: "", period: "daily", guildOnly: false, isActive: true, rewards: [blankReward()] },
     );
 
   const save = async () => {
@@ -112,7 +128,7 @@ const GuildReward = () => {
       minutes: form.minutes,
       guildOnly: form.guildOnly,
       isActive: form.isActive,
-      sort: form.sort,
+      level: form.level,
       rewards: form.rewards.map((r) =>
         r.type === "coins"
           ? { type: r.type, coins: r.coins }
@@ -151,7 +167,7 @@ const GuildReward = () => {
   };
 
   const remove = async (t: Task) => {
-    if (!window.confirm(`Delete task "${t.title}"? Claims already made stay in the records.`)) return;
+    if (!window.confirm(`Delete Lv.${t.level ?? "?"} "${t.title}"? Claims already made stay in the records.`)) return;
     try {
       const res: any = await apiInstanceFetch.delete(`api/admin/royal/guildReward/task?id=${t._id}`);
       setToast(res?.status ? "success" : "error", res?.message || "Done");
@@ -165,12 +181,12 @@ const GuildReward = () => {
 
   return (
     <div className="userPage">
-      <Title name="Guild Reward" />
+      <Title name="Room Reward" />
       <p className="small text-muted mb-2">
-        Host timing rewards: minutes on a party-room mic seat are counted every minute. Hosts open the 🏆 trophy in the room to see their progress and claim.
+        Host timing in 5 levels: minutes on a party-room mic seat are counted every minute. Each level needs more mic time than the one before and is claimed in order (Lv.1 → Lv.5); levels reset every day (weekly levels every Monday). Hosts open the 🏆 trophy in the room to see their level and claim.
       </p>
       <ul className="nav nav-tabs mb-3">
-        {([["tasks", "Reward tasks"], ["claims", "Claim records"], ["time", "Host timing"]] as const).map(([k, label]) => (
+        {([["tasks", "Levels"], ["claims", "Claim records"], ["time", "Host timing"]] as const).map(([k, label]) => (
           <li className="nav-item" key={k}>
             <button className={`nav-link ${tab === k ? "active fw-semibold" : ""}`} onClick={() => setTab(k)}>{label}</button>
           </li>
@@ -181,8 +197,9 @@ const GuildReward = () => {
         <>
           <div className="d-flex gap-2 mb-2">
             {can("Family", "Create") && (
-              <button className="btn btn-sm btn-outline-primary" onClick={() => openForm()}><i className="bi bi-plus-lg me-1" />New task</button>
+              <button className="btn btn-sm btn-outline-primary" disabled={tracks.every((x) => x.count >= 5)} title="5 levels per period" onClick={() => openForm()}><i className="bi bi-plus-lg me-1" />New level</button>
             )}
+            <span className="small text-muted align-self-center ms-2">{tracks.map((x) => `${x.period === "daily" ? "Daily" : "Weekly"}: ${x.count}/5 levels`).join(" · ")}</span>
             <button className="btn btn-sm btn-light border ms-auto rounded-circle" onClick={loadTasks} aria-label="Refresh"><i className="bi bi-arrow-repeat" /></button>
           </div>
           <div className="card shadow-sm">
@@ -190,9 +207,9 @@ const GuildReward = () => {
               <table className="table table-hover align-middle mb-0 text-center small">
                 <thead className="table-light">
                   <tr className="text-nowrap">
-                    <th>Sort</th>
-                    <th>Task</th>
                     <th>Period</th>
+                    <th>Level</th>
+                    <th>Title</th>
                     <th>Mic time</th>
                     <th>Rewards</th>
                     <th>Claims (today / all)</th>
@@ -205,16 +222,18 @@ const GuildReward = () => {
                   {loading ? (
                     <tr><td colSpan={9} className="p-4">Loading…</td></tr>
                   ) : tasks.length === 0 ? (
-                    <tr><td colSpan={9} className="p-4 text-muted">No tasks yet.</td></tr>
+                    <tr><td colSpan={9} className="p-4 text-muted">No levels yet.</td></tr>
                   ) : (
                     tasks.map((t) => (
                       <tr key={t._id}>
-                        <td>{t.sort}</td>
+                        <td><span className={`badge ${t.period === "weekly" ? "bg-info-subtle text-info" : "bg-primary-subtle text-primary"}`}>{t.period === "weekly" ? "Weekly" : "Daily"}</span></td>
+                        <td>
+                          <span className="badge rounded-pill text-dark px-3 py-2" style={{ background: LEVEL_COLORS[(t.level || 1) - 1], fontSize: 13 }}>Lv.{t.level ?? "?"}</span>
+                        </td>
                         <td className="text-start">
                           <div className="fw-semibold">{t.title}</div>
                           {t.description && <div className="text-muted">{t.description}</div>}
                         </td>
-                        <td><span className={`badge ${t.period === "weekly" ? "bg-info-subtle text-info" : "bg-primary-subtle text-primary"}`}>{t.period === "weekly" ? "Weekly" : "Daily"}</span></td>
                         <td className="text-nowrap">{hm(t.minutes)}</td>
                         <td className="text-start" style={{ minWidth: 240 }}>
                           {t.rewards.map((r, i) => (
@@ -253,19 +272,28 @@ const GuildReward = () => {
 
       <Dialog open={Boolean(form)} onClose={() => !busy && setForm(null)} fullWidth maxWidth="md" PaperProps={{ sx: { borderRadius: 3 } }}>
         <DialogTitle sx={{ fontWeight: 700, display: "flex", alignItems: "center" }}>
-          {form?._id ? "Edit reward task" : "New reward task"}
+          {form?._id ? `Edit Lv.${form.level}` : "New level"}
           <IconButton sx={{ ml: "auto" }} onClick={() => setForm(null)} aria-label="Close"><CloseIcon /></IconButton>
         </DialogTitle>
         {form && (
           <DialogContent dividers>
             <div className="row g-2">
-              <div className="col-md-6">
+              <div className="col-md-2">
+                <label className="form-label small fw-semibold mb-1">Level</label>
+                <select className="form-select" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
+                  {[1, 2, 3, 4, 5].map((l) => {
+                    const taken = tasks.some((t) => t.period === form.period && t.level === l && t._id !== form._id);
+                    return <option key={l} value={l} disabled={taken}>Lv.{l}{taken ? " (exists)" : ""}</option>;
+                  })}
+                </select>
+              </div>
+              <div className="col-md-4">
                 <label className="form-label small fw-semibold mb-1">Title</label>
-                <input className="form-control" maxLength={60} value={form.title} placeholder="e.g. Mic 1 hour" onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                <input className="form-control" maxLength={60} value={form.title} placeholder="e.g. 1 hour" onChange={(e) => setForm({ ...form, title: e.target.value })} />
               </div>
               <div className="col-md-3">
                 <label className="form-label small fw-semibold mb-1">Period</label>
-                <select className="form-select" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value as Form["period"] })}>
+                <select className="form-select" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value as Form["period"], ...(form._id ? {} : { level: nextLevel(e.target.value as Form["period"]).level }) })}>
                   <option value="daily">Daily (resets 00:00 IST)</option>
                   <option value="weekly">Weekly (resets Monday)</option>
                 </select>
@@ -275,13 +303,10 @@ const GuildReward = () => {
                 <input className="form-control" type="number" min={1} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: e.target.value })} />
                 <div className="small text-muted">{hm(parseInt(form.minutes, 10) || 0)} {form.period === "weekly" ? "this week" : "today"}</div>
               </div>
-              <div className="col-md-9">
+              <div className="col-12">
                 <label className="form-label small fw-semibold mb-1">Description (shown in the app)</label>
                 <input className="form-control" maxLength={200} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold mb-1">Sort</label>
-                <input className="form-control" type="number" value={form.sort} onChange={(e) => setForm({ ...form, sort: e.target.value })} />
+                <div className="small text-muted mt-1">A higher level must need more mic minutes than the level below it, and fewer than the level above it.</div>
               </div>
               <div className="col-12 d-flex gap-4">
                 <label className="form-check">
@@ -422,10 +447,10 @@ const ClaimRecords = ({ tasks }: { tasks: Task[] }) => {
       <div className="d-flex flex-wrap gap-3 mb-2">
         <FilterInput label="Dream ID" value={filters.dreamId} onChange={(v) => setFilters({ ...filters, dreamId: v })} onEnter={search} width={160} />
         <div className="d-flex align-items-center gap-2">
-          <label className="fw-semibold small">Task</label>
+          <label className="fw-semibold small">Level</label>
           <select className="form-select form-select-sm" style={{ width: 200 }} value={filters.taskId} onChange={(e) => setFilters({ ...filters, taskId: e.target.value })}>
             <option value="">All</option>
-            {tasks.map((t) => <option key={t._id} value={t._id}>{t.title}</option>)}
+            {tasks.map((t) => <option key={t._id} value={t._id}>{t.period === "weekly" ? "Weekly " : ""}Lv.{t.level ?? "?"} {t.title}</option>)}
           </select>
         </div>
         <div className="d-flex align-items-center gap-2">
@@ -446,7 +471,7 @@ const ClaimRecords = ({ tasks }: { tasks: Task[] }) => {
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0 text-center small">
             <thead className="table-light">
-              <tr className="text-nowrap"><th>Time</th><th>Dream ID</th><th>Nickname</th><th>Guild</th><th>Task</th><th>Mic time</th><th>Rewards given</th><th>Coins</th></tr>
+              <tr className="text-nowrap"><th>Time</th><th>Dream ID</th><th>Nickname</th><th>Guild</th><th>Level</th><th>Mic time</th><th>Rewards given</th><th>Coins</th></tr>
             </thead>
             <tbody>
               {loading ? (

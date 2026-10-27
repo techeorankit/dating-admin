@@ -391,7 +391,7 @@ const Sidebar = () => {
     { name: "Guild members", path: "/GuildMembers", module: "Family", navIcon: "bi bi-person-lines-fill", onClick: handleOnClick },
     { name: "Anchor operation record", path: "/GuildOperations", module: "Family", navIcon: "bi bi-journal-text", onClick: handleOnClick },
     { name: "Guild Earning", path: "/GuildRewards", module: "Family", navIcon: "bi bi-cash-coin", onClick: handleOnClick },
-    { name: "Guild Reward", path: "/GuildReward", module: "Family", navIcon: "bi bi-trophy-fill", onClick: handleOnClick },
+    { name: "Room Reward", path: "/GuildReward", module: "Family", navIcon: "bi bi-trophy-fill", onClick: handleOnClick },
   ];
 
   const staffManagement = [
