@@ -32,6 +32,7 @@ import { formatCoins } from "@/utils/number";
 import { usePermission } from "@/context/PermissionContext";
 import TableActionIcons from "@/component/common/TableActionIcons";
 import UserManageDialog from "@/component/user/UserManageDialog";
+import ResetAllUsersDialog from "@/component/user/ResetAllUsersDialog";
 import {
   IconBell,
   IconEdit,
@@ -59,7 +60,8 @@ const User = (props: any) => {
   const [endDate, setEndDate] = useState("All");
   const router = useRouter();
   
-  const { can, canSee } = usePermission();
+  const { can, canSee, loginType } = usePermission();
+  const [resetAll, setResetAll] = useState(false); // Reset all users (main admin only)
   const roleSkeleton = useSelector(isSkeleton);
   const [expanded, setExpanded] = useState<{ [key: number]: boolean }>({});
 
@@ -592,10 +594,18 @@ const User = (props: any) => {
         onClose={() => setManageUser(null)}
         onChanged={() => setReloadKey((k) => k + 1)}
       />
-      <Title
-        name="User Table"
-        description="Manage users, review profiles, and control account status from one place."
-      />
+      <ResetAllUsersDialog open={resetAll} onClose={() => setResetAll(false)} onDone={() => setReloadKey((k) => k + 1)} />
+      <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+        <Title
+          name="User Table"
+          description="Manage users, review profiles, and control account status from one place."
+        />
+        {loginType !== "STAFF" && can("User", "Edit") && (
+          <button className="btn btn-outline-danger btn-sm mt-2" onClick={() => setResetAll(true)} title="Reset the data of every user at once">
+            <i className="bi bi-arrow-counterclockwise me-1" />Reset all users
+          </button>
+        )}
+      </div>
       <div className="d-flex justify-content-between align-items-center gap-3">
         <Analytics
           analyticsStartDate={startDate}
