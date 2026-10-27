@@ -56,3 +56,119 @@ export const FilterInput = ({ label, value, onChange, onEnter, placeholder = "Pl
     <input className="form-control form-control-sm" style={{ width }} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === "Enter" && onEnter()} />
   </div>
 );
+
+export type GuildPick = {
+  _id: string;
+  kind: "agency" | "guild";
+  familyId: string;
+  agencyCode: string;
+  hasGuild: boolean;
+  name: string;
+  image: string;
+  memberCount: number;
+  isBlock: boolean;
+  ownerDream: string;
+  owner: { name?: string } | null;
+};
+
+/**
+ * Searchable list of every agency / guild (name, guild ID, agency code or owner Dream ID). Opens with the latest
+ * ones; disabled agencies are shown but cannot be picked.
+ */
+export const GuildPicker = ({ value, onChange, imageUrl, load }: { value: GuildPick | null; onChange: (g: GuildPick | null) => void; imageUrl: (p: string) => string; load: (term: string) => Promise<GuildPick[]> }) => {
+  const [term, setTerm] = useState("");
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<GuildPick[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setBusy(true);
+    const t = setTimeout(() => {
+      load(term.trim())
+        .then((rows) => live && setList(rows))
+        .catch(() => live && setList([]))
+        .finally(() => live && setBusy(false));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [term, open, load]);
+
+  if (value) {
+    return (
+      <div className="d-flex align-items-center gap-2 border rounded p-2 mb-1">
+        <Avatar src={imageUrl(value.image)} name={value.name} />
+        <div className="flex-grow-1 small" style={{ minWidth: 0 }}>
+          <div className="fw-semibold text-truncate">{value.name}</div>
+          <div className="text-muted text-truncate">
+            {value.hasGuild || value.kind === "guild" ? `Guild ${value.familyId}` : "No guild page yet"}
+            {value.agencyCode && ` · ${value.agencyCode}`} · {value.memberCount} members
+          </div>
+        </div>
+        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { onChange(null); setOpen(true); }}>Change</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="position-relative mb-1">
+      <input
+        className="form-control"
+        value={term}
+        autoFocus
+        placeholder="Search agency name, guild ID, agency code or owner ID"
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setTerm(e.target.value); setOpen(true); }}
+        role="combobox"
+        aria-expanded={open}
+      />
+      {open && (
+        <div className="position-absolute w-100 bg-white border rounded shadow-sm mt-1" style={{ zIndex: 1400, maxHeight: 280, overflowY: "auto" }} role="listbox">
+          {busy && list.length === 0 ? (
+            <div className="p-2 small text-muted">Searching…</div>
+          ) : list.length === 0 ? (
+            <div className="p-2 small text-muted">No agency found.</div>
+          ) : (
+            list.map((g) => (
+              <button
+                key={`${g.kind}-${g._id}`}
+                type="button"
+                role="option"
+                aria-selected={false}
+                disabled={g.isBlock}
+                className="d-flex align-items-center gap-2 w-100 text-start border-0 border-bottom bg-white p-2"
+                style={{ opacity: g.isBlock ? 0.5 : 1, cursor: g.isBlock ? "not-allowed" : "pointer" }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { onChange(g); setTerm(""); setOpen(false); }}
+              >
+                <Avatar src={imageUrl(g.image)} name={g.name} />
+                <span className="flex-grow-1 small" style={{ minWidth: 0 }}>
+                  <span className="d-block fw-semibold text-truncate">{g.name}</span>
+                  <span className="d-block text-muted text-truncate">
+                    {g.hasGuild || g.kind === "guild" ? `Guild ${g.familyId}` : "No guild page"}
+                    {g.agencyCode && ` · ${g.agencyCode}`}
+                    {g.ownerDream && ` · owner ${g.ownerDream}`} · {g.memberCount} members
+                  </span>
+                </span>
+                {g.isBlock && <span className="badge bg-danger-subtle text-danger">Disabled</span>}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const Avatar = ({ src, name }: { src: string; name: string }) =>
+  src ? (
+    <img src={src} alt="" width={36} height={36} style={{ objectFit: "cover", borderRadius: "50%", flexShrink: 0 }} />
+  ) : (
+    <span className="d-inline-flex align-items-center justify-content-center text-white fw-bold rounded-circle" style={{ width: 36, height: 36, background: "#3b4a5a", flexShrink: 0 }}>
+      {(name || "?").slice(0, 1).toUpperCase()}
+    </span>
+  );

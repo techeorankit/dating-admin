@@ -3,7 +3,8 @@ import Title from "@/extra/Title";
 import { usePermission } from "@/context/PermissionContext";
 import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
-import { FilterInput, Pager, compact, downloadCsv, fmtTime } from "@/component/guild/GuildUi";
+import { FilterInput, GuildPicker, GuildPick, Pager, compact, downloadCsv, fmtTime } from "@/component/guild/GuildUi";
+import { getImageUrl } from "@/utils/getImageUrl";
 import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useRouter } from "next/router";
@@ -42,7 +43,14 @@ const GuildMembers = () => {
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [add, setAdd] = useState<{ guild: string; dreamId: string; role: "member" | "admin" } | null>(null);
+  const [add, setAdd] = useState<{ guild: GuildPick | null; dreamId: string; role: "member" | "admin" } | null>(null);
+  const loadGuilds = useCallback(async (term: string) => {
+    const q = new URLSearchParams({ start: "1", limit: "30" });
+    if (term) q.set("q", term);
+    const res: any = await apiInstanceFetch.get(`api/admin/royal/guild/list?${q.toString()}`);
+    return (res?.data?.rows || []) as GuildPick[];
+  }, []);
+  const imageUrl = useCallback((p: string) => (p ? getImageUrl(p) || "" : ""), []);
   const [revise, setRevise] = useState<{ row: Member; role: Role } | null>(null);
 
   useEffect(() => {
@@ -139,7 +147,7 @@ const GuildMembers = () => {
       </div>
 
       <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
-        {can("Family", "Create") && <button className="btn btn-sm btn-outline-primary" onClick={() => setAdd({ guild: "", dreamId: "", role: "member" })}><i className="bi bi-plus-lg me-1" />New</button>}
+        {can("Family", "Create") && <button className="btn btn-sm btn-outline-primary" onClick={() => setAdd({ guild: null, dreamId: "", role: "member" })}><i className="bi bi-plus-lg me-1" />New</button>}
         {editable && (
           <>
             <button className="btn btn-sm btn-outline-success" disabled={chosen.length !== 1} title="Select one member" onClick={() => setRevise({ row: chosen[0], role: chosen[0].role })}>
@@ -201,15 +209,21 @@ const GuildMembers = () => {
       <Pager total={total} page={page} size={size} onPage={setPage} onSize={(s) => { setSize(s); setPage(1); }} />
 
       {/* New member */}
-      <Dialog open={Boolean(add)} onClose={() => !busy && setAdd(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 3 } }}>
+      <Dialog open={Boolean(add)} onClose={() => !busy && setAdd(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 3, overflow: "visible" } }}>
         <DialogTitle sx={{ fontWeight: 700, display: "flex", alignItems: "center" }}>
           Add guild member
           <IconButton sx={{ ml: "auto" }} onClick={() => setAdd(null)} aria-label="Close"><CloseIcon /></IconButton>
         </DialogTitle>
         {add && (
-          <DialogContent dividers>
-            <label className="form-label small fw-semibold mb-1">Guild ID</label>
-            <input className="form-control mb-2" value={add.guild} placeholder="e.g. 482913" onChange={(e) => setAdd({ ...add, guild: e.target.value })} />
+          <DialogContent dividers sx={{ overflow: "visible" }}>
+            <label className="form-label small fw-semibold mb-1">Agency / Guild</label>
+            <GuildPicker value={add.guild} onChange={(g) => setAdd({ ...add, guild: g })} imageUrl={imageUrl} load={loadGuilds} />
+            {add.guild?.kind === "agency" && !add.guild.hasGuild && (
+              <div className="small text-muted mb-1">
+                {add.guild.ownerDream ? "This agency's guild page opens now, owned by its owner." : "This agency has no owner yet: the user you add becomes its owner."}
+              </div>
+            )}
+            <div className="mb-2" />
             <label className="form-label small fw-semibold mb-1">Anchor Dream ID</label>
             <input className="form-control mb-2" value={add.dreamId} placeholder="must not be in another guild" onChange={(e) => setAdd({ ...add, dreamId: e.target.value })} />
             <label className="form-label small fw-semibold mb-1">Role</label>
@@ -217,8 +231,8 @@ const GuildMembers = () => {
               <option value="member">Guild member</option>
               <option value="admin">Guild admin</option>
             </select>
-            <button className="btn btn-primary w-100 mt-3" disabled={busy}
-              onClick={() => send(() => apiInstanceFetch.post("api/admin/royal/guild/member/add", { guild: add.guild.trim(), dreamId: add.dreamId.trim(), role: add.role }), () => setAdd(null))}>
+            <button className="btn btn-primary w-100 mt-3" disabled={busy || !add.guild || !add.dreamId.trim()}
+              onClick={() => add.guild && send(() => apiInstanceFetch.post("api/admin/royal/guild/member/add", { id: add.guild!._id, kind: add.guild!.kind, dreamId: add.dreamId.trim(), role: add.role }), () => setAdd(null))}>
               {busy ? "Saving…" : "Add"}
             </button>
           </DialogContent>
