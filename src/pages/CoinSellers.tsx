@@ -261,7 +261,27 @@ const CoinSellers = () => {
                       {r.parentAgency && <div className="small text-muted">Agency: {r.parentAgency}</div>}
                     </td>
                     <td>{r.user?.image ? <img src={getImageUrl(r.user.image)} alt="" width={32} height={32} style={{ objectFit: "cover", borderRadius: 4 }} /> : "—"}</td>
-                    <td>{r.type === "super" ? <span className="badge bg-warning text-dark">Super supplier</span> : <span className="badge bg-secondary">Supplier</span>}</td>
+                    <td>
+                      {editable ? (
+                        <>
+                          {/* changes the seller role; the app shows Balance + Trade for a super supplier, Balance only for a supplier */}
+                          <select className={`form-select form-select-sm ${r.type === "super" ? "border-warning" : ""}`} style={{ minWidth: 150 }} value={r.type} disabled={busy}
+                            title="Change the account type" aria-label="Account type"
+                            onChange={(e) => {
+                              const type = e.target.value as Row["type"];
+                              if (type !== r.type && window.confirm(`Make ${r.user?.name || "this seller"} a ${type === "super" ? "Super supplier (Balance + Trade Account)" : "Supplier (Balance only)"}?`)) update(r, { type });
+                            }}>
+                            <option value="normal">Supplier</option>
+                            <option value="super">Super supplier</option>
+                          </select>
+                          <div className="small text-muted mt-1">{r.type === "super" ? "Balance + Trade" : "Balance only"}</div>
+                        </>
+                      ) : r.type === "super" ? (
+                        <span className="badge bg-warning text-dark">Super supplier</span>
+                      ) : (
+                        <span className="badge bg-secondary">Supplier</span>
+                      )}
+                    </td>
                     <td>
                       <div className="fw-bold text-success">{(r.totalCoins || 0).toLocaleString()}</div>
                       <div className="small text-muted">
