@@ -263,7 +263,11 @@ const CoinSellers = () => {
                     <td>
                       <div className="fw-bold text-success">{(r.totalCoins || 0).toLocaleString()}</div>
                       <div className="small text-muted">
-                        {r.balanceEnabled && r.tradeEnabled ? "Balance + Trade" : r.balanceEnabled ? "Balance only" : r.tradeEnabled ? "Trade only" : "Both off"}
+                        {(() => {
+                          // a Supplier never has the Trade Account in the app
+                          const trade = r.tradeEnabled && r.type === "super";
+                          return r.balanceEnabled && trade ? "Balance + Trade" : r.balanceEnabled ? "Balance only" : trade ? "Trade only" : "Both off";
+                        })()}
                       </div>
                     </td>
                     <td>{r.whatsapp || "—"}</td>
@@ -316,6 +320,9 @@ const CoinSellers = () => {
                 <option value="normal">Supplier (coin seller)</option>
                 <option value="super">Super supplier (super coin seller)</option>
               </select>
+              <div className="small text-muted mt-1 ms-2">
+                {form.type === "super" ? "The app shows Balance and Trade Account." : "The app shows the Balance only."}
+              </div>
             </div>
             {field("WhatsApp / Phone Number", form.whatsapp, (v) => setForm({ ...form, whatsapp: v }), { placeholder: "+971 50 1234567", maxLength: 30 })}
             <div className="row g-2">
@@ -353,8 +360,12 @@ const CoinSellers = () => {
             <div className="d-flex gap-4 mb-1">
               {([["balanceEnabled", "Balance"], ["tradeEnabled", "Trade Account"]] as const).map(([key, label]) => (
                 <div className="form-check" key={key}>
-                  <input className="form-check-input" type="checkbox" id={`edit-${key}`} checked={edit[key]} onChange={(e) => setEdit({ ...edit, [key]: e.target.checked })} />
-                  <label className="form-check-label small" htmlFor={`edit-${key}`}>{label}</label>
+                  <input className="form-check-input" type="checkbox" id={`edit-${key}`} disabled={key === "tradeEnabled" && edit.type !== "super"}
+                    checked={key === "tradeEnabled" && edit.type !== "super" ? false : edit[key]} onChange={(e) => setEdit({ ...edit, [key]: e.target.checked })} />
+                  <label className="form-check-label small" htmlFor={`edit-${key}`}>
+                    {label}
+                    {key === "tradeEnabled" && edit.type !== "super" && <span className="text-muted"> (Super supplier only)</span>}
+                  </label>
                 </div>
               ))}
             </div>
