@@ -329,6 +329,13 @@ const Sidebar = () => {
       onClick: handleOnClick,
     },
     {
+      name: "App Banners",
+      path: "/Banners",
+      module: "Banner",
+      navIcon: "bi bi-images",
+      onClick: handleOnClick,
+    },
+    {
       name: "Official Notices",
       path: "/Announcements",
       module: "Announcement",
