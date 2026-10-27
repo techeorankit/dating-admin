@@ -80,6 +80,7 @@ const GuildMembers = () => {
   };
   const chosen = rows.filter((r) => selected.includes(r._id));
   const editable = can("Family", "Edit");
+  const canRemove = can("Family", "Delete"); //removing calls a DELETE route
 
   const send = async (fn: () => Promise<any>, after: () => void) => {
     setBusy(true);
@@ -97,10 +98,11 @@ const GuildMembers = () => {
     }
   };
 
-  const removeChosen = async () => {
-    const list = chosen.filter((m) => m.role !== "owner");
+  const removeMembers = async (from: Member[]) => {
+    const list = from.filter((m) => m.role !== "owner");
     if (!list.length) return setToast("error", "Select members (not the owner) to remove");
-    if (!window.confirm(`Remove ${list.length} member(s) from their guild?`)) return;
+    const what = list.length === 1 ? `${list[0].user.name} (${list[0].user.dreamId}) from ${list[0].guild.name}` : `${list.length} members from their guild`;
+    if (!window.confirm(`Remove ${what}?`)) return;
     setBusy(true);
     let ok = 0;
     for (const m of list) {
@@ -149,12 +151,12 @@ const GuildMembers = () => {
       <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
         {can("Family", "Create") && <button className="btn btn-sm btn-outline-primary" onClick={() => setAdd({ guild: null, dreamId: "", role: "member" })}><i className="bi bi-plus-lg me-1" />New</button>}
         {editable && (
-          <>
-            <button className="btn btn-sm btn-outline-success" disabled={chosen.length !== 1} title="Select one member" onClick={() => setRevise({ row: chosen[0], role: chosen[0].role })}>
-              <i className="bi bi-pencil me-1" />Revise
-            </button>
-            <button className="btn btn-sm btn-outline-danger" disabled={!chosen.length || busy} onClick={removeChosen}><i className="bi bi-person-dash me-1" />Remove</button>
-          </>
+          <button className="btn btn-sm btn-outline-success" disabled={chosen.length !== 1} title="Select one member" onClick={() => setRevise({ row: chosen[0], role: chosen[0].role })}>
+            <i className="bi bi-pencil me-1" />Revise
+          </button>
+        )}
+        {canRemove && (
+          <button className="btn btn-sm btn-outline-danger" disabled={!chosen.length || busy} onClick={() => removeMembers(chosen)}><i className="bi bi-person-dash me-1" />Remove selected</button>
         )}
         <button className="btn btn-sm btn-outline-warning" onClick={exportAll}><i className="bi bi-download me-1" />Export</button>
         <span className="ms-2 fw-semibold">
@@ -179,13 +181,14 @@ const GuildMembers = () => {
                 <th>Device number</th>
                 <th title="Gift coins received in voice rooms in the period">Income</th>
                 <th>Joined</th>
+                {canRemove && <th>Action</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={10} className="p-4">Loading…</td></tr>
+                <tr><td colSpan={canRemove ? 11 : 10} className="p-4">Loading…</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={10} className="p-4 text-muted">No members.</td></tr>
+                <tr><td colSpan={canRemove ? 11 : 10} className="p-4 text-muted">No members.</td></tr>
               ) : (
                 rows.map((m) => (
                   <tr key={m._id} className={selected.includes(m._id) ? "table-active" : ""}>
@@ -199,6 +202,17 @@ const GuildMembers = () => {
                     <td style={{ maxWidth: 140 }} className="text-truncate text-muted" title={m.user.deviceId}>{m.user.deviceId || "—"}</td>
                     <td>{m.income.toLocaleString()}</td>
                     <td className="text-nowrap">{fmtTime(m.joinedAt)}</td>
+                    {canRemove && (
+                      <td>
+                        {m.role === "owner" ? (
+                          <span className="text-muted small" title="Make another member owner first (Revise)">Owner</span>
+                        ) : (
+                          <button className="btn btn-sm btn-outline-danger text-nowrap" disabled={busy} onClick={() => removeMembers([m])} aria-label={`Remove ${m.user.name}`}>
+                            <i className="bi bi-person-dash me-1" />Remove
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
