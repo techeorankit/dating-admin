@@ -48,7 +48,6 @@ const UserManageDialog: React.FC<Props> = ({ user, canEdit, canBan, onClose, onC
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ name: "", gender: "", age: "", bio: "", countryCode: "" });
   const [coins, setCoins] = useState({ amount: "", action: "add" as "add" | "deduct" });
-  const [parts, setParts] = useState<string[]>([]);
   const [resetNote, setResetNote] = useState("");
   const [banForm, setBanForm] = useState({ type: "account", days: 7, reason: "" });
 
@@ -74,7 +73,6 @@ const UserManageDialog: React.FC<Props> = ({ user, canEdit, canBan, onClose, onC
       countryCode: String(user.countryCode || "").length === 2 ? String(user.countryCode).toUpperCase() : byName?.cc || "",
     });
     setCoins({ amount: "", action: "add" });
-    setParts([]);
     setResetNote("");
     setBanForm({ type: "account", days: 7, reason: "" });
     // only when another user is opened; a refreshed row of the same user keeps the open tab and inputs
@@ -112,9 +110,9 @@ const UserManageDialog: React.FC<Props> = ({ user, canEdit, canBan, onClose, onC
   };
 
   const resetData = () => {
-    if (!parts.length) return setToast("error", "Choose what to reset");
-    if (!window.confirm(`Reset ${parts.length} item(s) of ${user.name || "this user"}? This cannot be undone.`)) return;
-    run(() => apiInstanceFetch.patch("api/admin/user/resetUserData", { userId: user._id, parts, note: resetNote }), () => setParts([]));
+    //one button: every part is reset together
+    if (!window.confirm(`Reset ALL data of ${user.name || "this user"} (${RESET_PARTS.map((p) => p.label).join(", ")})? This cannot be undone.`)) return;
+    run(() => apiInstanceFetch.patch("api/admin/user/resetUserData", { userId: user._id, parts: RESET_PARTS.map((p) => p.key), note: resetNote }), () => setResetNote(""));
   };
 
   const banUser = () =>
@@ -218,25 +216,18 @@ const UserManageDialog: React.FC<Props> = ({ user, canEdit, canBan, onClose, onC
 
           {tab === "reset" && (
             <>
-              <p className="small text-muted mb-2">Choose what to reset for this user. It cannot be undone.</p>
-              {RESET_PARTS.map((p) => (
-                <div className="form-check mb-2" key={p.key}>
-                  <input className="form-check-input" type="checkbox" id={`reset-${p.key}`} checked={parts.includes(p.key)}
-                    onChange={(e) => setParts(e.target.checked ? [...parts, p.key] : parts.filter((x) => x !== p.key))} />
-                  <label className="form-check-label" htmlFor={`reset-${p.key}`}>
+              <p className="small text-muted mb-2">One click resets everything below for this user. It cannot be undone.</p>
+              <ul className="small mb-3 ps-3">
+                {RESET_PARTS.map((p) => (
+                  <li key={p.key} className="mb-1">
                     <span className="fw-semibold">{p.label}</span>
-                    <span className="d-block small text-muted">{p.hint}</span>
-                  </label>
-                </div>
-              ))}
-              <div className="form-check mb-2">
-                <input className="form-check-input" type="checkbox" id="reset-all" checked={parts.length === RESET_PARTS.length}
-                  onChange={(e) => setParts(e.target.checked ? RESET_PARTS.map((p) => p.key) : [])} />
-                <label className="form-check-label fw-semibold" htmlFor="reset-all">Select all</label>
-              </div>
+                    <span className="text-muted"> — {p.hint}</span>
+                  </li>
+                ))}
+              </ul>
               <input className="form-control" style={input} maxLength={200} placeholder="Reason (optional)" value={resetNote} onChange={(e) => setResetNote(e.target.value)} />
-              <button className="btn btn-danger w-100 mt-3" style={input} disabled={busy || !parts.length} onClick={resetData}>
-                {busy ? "Resetting…" : "Reset selected data"}
+              <button className="btn btn-danger w-100 mt-3" style={input} disabled={busy} onClick={resetData}>
+                {busy ? "Resetting…" : "Reset all data"}
               </button>
             </>
           )}
