@@ -400,6 +400,9 @@ const Sidebar = () => {
     { name: "Salary Policy", path: "/SalaryPolicy", module: "Salary", navIcon: "bi bi-table", onClick: handleOnClick },
     { name: "Host Salary", path: "/HostSalary", module: "Salary", navIcon: "bi bi-cash-stack", onClick: handleOnClick },
     { name: "Crystal Withdraw", path: "/CrystalWithdraw", module: "Salary", navIcon: "bi bi-gem", onClick: handleOnClick },
+    //under Crystal Withdraw: paying coin sellers for the crystals hosts sent them
+    { name: "Seller Withdraw", path: "/SellerWithdraw", module: "Salary", navIcon: "bi bi-shop", onClick: handleOnClick },
+    { name: "Seller Withdraw History", path: "/SellerWithdrawHistory", module: "Salary", navIcon: "bi bi-clock-history", onClick: handleOnClick },
   ];
 
   const staffManagement = [

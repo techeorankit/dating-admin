@@ -4,6 +4,7 @@ import { usePermission } from "@/context/PermissionContext";
 import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
 import { FilterInput, Pager, fmtTime } from "@/component/guild/GuildUi";
+import CrystalTabs from "@/component/salary/CrystalTabs";
 import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useRouter } from "next/router";
@@ -104,6 +105,7 @@ const CrystalWithdraw = () => {
   return (
     <div className="userPage">
       <Title name="Crystal Withdraw" />
+      <CrystalTabs active="/CrystalWithdraw" />
       <div className="d-flex flex-wrap gap-2 mb-3">
         <button className={`btn btn-sm ${tab === "requests" ? "btn-primary" : "btn-outline-primary"}`} onClick={() => { setTab("requests"); setPage(1); }}>Official Withdraw</button>
         <button className={`btn btn-sm ${tab === "logs" ? "btn-primary" : "btn-outline-primary"}`} onClick={() => { setTab("logs"); setPage(1); }}>Crystal records</button>
