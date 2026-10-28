@@ -1,7 +1,7 @@
 import { basePath } from "@/utils/config";
 import Navigator from "@/extra/Navigator";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { projectName } from "@/utils/config";
 import CommonDialog from "@/utils/CommonDialog";
 import { toast } from "react-toastify";
@@ -14,10 +14,6 @@ import { auth } from "@/component/lib/firebaseConfig";
 import { useAppDispatch } from "@/store/store";
 import { logoutApi } from "@/store/adminSlice";
 
-import Agency from "@/assets/images/Agency";
-import Host from "@/assets/images/host";
-import HostRequest from "@/assets/images/hostRequest";
-import Impression from "@/assets/images/impression";
 import GiftCategory from "@/assets/images/giftCategory";
 import Gift from "@/assets/images/gift";
 import DailyCheckInReward from "@/assets/images/dailyCheckInReward";
@@ -35,6 +31,7 @@ import ReportIcon from "@/assets/images/report";
 const Sidebar = () => {
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const pathname = usePathname();
   const [showDialog, setShowDialog] = useState(false);
   const [{ isStaff, allowedModules }, setAuthState] = useState<{
     isStaff: boolean;
@@ -351,40 +348,6 @@ const Sidebar = () => {
     },
   ];
 
-  const hostAndAgency = [
-    {
-      name: "Agency",
-      path: "/Agency",
-      path2: "/Host/AgencyWiseHost",
-      module: "Agency",
-      navSVG: <Agency />,
-      onClick: handleOnClick,
-    },
-    {
-      name: "Host",
-      path: "/Host",
-      path2: "/Host/HostInfoPage",
-      path3: "/Host/HostHistoryPage",
-      module: "Host",
-      navSVG: <Host />,
-      onClick: handleOnClick,
-    },
-    {
-      name: "Host Request",
-      path: "/HostRequest",
-      path2: "/HostProfile",
-      module: "Host Request",
-      navSVG: <HostRequest />,
-    },
-    {
-      name: "Host Tags",
-      path: "/Impression",
-      module: "Host Tags",
-      navSVG: <Impression />,
-      onClick: handleOnClick,
-    },
-  ];
-
   //the app's agencies (guilds): owner + members (anchors)
   const guild = [
     { name: "Guild information", path: "/GuildInfo", module: "Family", navIcon: "bi bi-people-fill", onClick: handleOnClick },
@@ -439,21 +402,75 @@ const Sidebar = () => {
     },
   ];
 
-  // const screen = typeof window !== "undefined" && window;
+  //Party Rooms: room moderation and the chat emoji / sticker library
+  const rooms = [
+    { name: "Room list", path: "/VoiceRooms", module: "Voice Room", navIcon: "bi bi-mic-fill", onClick: handleOnClick },
+    { name: "Emoji Chatroom", path: "/EmojiChatroom", module: "Voice Room", navIcon: "bi bi-emoji-smile-fill", onClick: handleOnClick },
+  ];
 
-  // const webSize = $(screen).width();
+  //every page by its name, so the groups below can reuse the definitions above
+  const byName = new Map<string, any>([...genralMenu, ...giftAndRewards, ...packages, ...finance, ...setting, ...reportsAndIssues, ...guild, ...salary, ...staffManagement, ...languageManagement, ...rooms].map((i) => [i.name, i]));
+  const pick = (...names: string[]) => names.map((n) => byName.get(n)).filter(Boolean);
 
-  const visibleGeneral = filterMenu(genralMenu);
-  const visibleHostAndAgency = filterMenu(hostAndAgency);
-  const visibleGuild = filterMenu(guild);
-  const visibleSalary = filterMenu(salary);
-  const visibleStaffManagement = filterMenu(staffManagement);
-  const visibleLanguageManagement = filterMenu(languageManagement);
-  const visibleGiftAndRewards = filterMenu(giftAndRewards);
-  const visiblePackages = filterMenu(packages);
-  const visibleFinance = filterMenu(finance);
-  const visibleSetting = filterMenu(setting);
-  const visibleReportsAndIssues = filterMenu(reportsAndIssues);
+  //the sidebar: Dashboard, then one collapsible group per area, then LogOut (Host & Agency pages are hidden)
+  const groups: { key: string; title: string; icon: string; items: any[] }[] = [
+    { key: "users", title: "Users", icon: "bi bi-people-fill", items: pick("User", "Ban Management", "Roles & Frames") },
+    { key: "guild", title: "Guild (Agency)", icon: "bi bi-buildings-fill", items: [...guild, ...pick("BD Management")] },
+    { key: "salary", title: "User Salary", icon: "bi bi-cash-coin", items: salary },
+    { key: "rooms", title: "Party Rooms", icon: "bi bi-mic-fill", items: rooms },
+    { key: "store", title: "Gifts & Store", icon: "bi bi-gift-fill", items: [...giftAndRewards, ...pick("Mall Items", "SVIP & Nobility", "Medals")] },
+    { key: "plans", title: "Coin & VIP Plans", icon: "bi bi-box-seam-fill", items: packages },
+    { key: "finance", title: "Finance", icon: "bi bi-wallet-fill", items: [...finance, ...pick("Coin Resellers (Agent)")] },
+    { key: "content", title: "Content", icon: "bi bi-megaphone-fill", items: [...pick("Moments", "App Banners", "Official Notices"), ...languageManagement] },
+    { key: "reports", title: "Reports", icon: "bi bi-flag-fill", items: pick("Report Reason", "Report") },
+    { key: "staff", title: "Staff", icon: "bi bi-person-badge-fill", items: staffManagement },
+    { key: "settings", title: "Settings", icon: "bi bi-gear-fill", items: pick("Royal Settings", "Setting", "Profile") },
+  ]
+    .map((g) => ({ ...g, items: filterMenu(g.items) }))
+    .filter((g) => g.items.length > 0);
+  const dashboard = filterMenu(pick("Dashboard"));
+  const logout = filterMenu(pick("LogOut"));
+
+  const pathsOf = (i: any) => [i.path, i.path2, i.path3, i.path4].filter(Boolean);
+  const activeGroup = groups.find((g) => g.items.some((i) => pathsOf(i).includes(pathname)))?.key;
+
+  //open groups: the one of the current page, plus any the admin opened (kept in this browser)
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let saved: string[] = [];
+    try {
+      saved = JSON.parse(localStorage.getItem("admin:sidebarGroups") || "[]");
+    } catch {
+      saved = [];
+    }
+    setOpen(new Set([...(Array.isArray(saved) ? saved : []), ...(activeGroup ? [activeGroup] : [])]));
+  }, [activeGroup]);
+  const toggle = (key: string) => {
+    const next = new Set(open);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setOpen(next);
+    try {
+      localStorage.setItem("admin:sidebarGroups", JSON.stringify([...next]));
+    } catch {
+      //storage blocked: the groups still open and close
+    }
+  };
+
+  const link = (res: any, indent = false) => (
+    <Navigator
+      key={res.path || res.name}
+      name={res.name}
+      path={res.path}
+      path2={res.path2}
+      path3={res.path3}
+      path4={res.path4}
+      navIcon={res.navIcon}
+      navSVG={res.navSVG}
+      indent={indent}
+      onClick={res.onClick}
+    />
+  );
 
   return (
     <>
@@ -472,7 +489,6 @@ const Sidebar = () => {
               backgroundColor: "white",
               position: "sticky",
               top: "0",
-              // borderRight : "1px solid #e7e7e7"
             }}
           >
             <div className="sideBarLogo">
@@ -493,350 +509,46 @@ const Sidebar = () => {
           </div>
           {/* ======= Navigation ======= */}
           <div className="navigation side">
-            <nav
-            // style={{ marginBottom: "30px" }}
-            >
-              {/* About */}
-              <ul
-                className={`mainMenu webMenu`}
-              >
-                {visibleGeneral.length > 0 && (
-                  <p className="navTitle">General</p>
-                )}
+            <nav>
+              <ul className={`mainMenu webMenu`}>
+                {dashboard.map((res: any) => link(res))}
 
-                {visibleGeneral.map((res: any, i: any) => {
+                {groups.map((g) => {
+                  const isOpen = open.has(g.key);
+                  const isActive = g.key === activeGroup;
                   return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        path2={res?.path2}
-                        path3={res?.path3}
-                        path4={res?.path4}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
+                    <React.Fragment key={g.key}>
+                      <li>
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isOpen}
+                          onClick={() => toggle(g.key)}
+                          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggle(g.key))}
+                          className="d-flex align-items-center user-select-none"
+                          style={{
+                            cursor: "pointer",
+                            padding: "12px 16px",
+                            margin: "2px 0",
+                            fontSize: 15,
+                            fontWeight: 700,
+                            color: isActive ? "#9F5AFF" : "#3e4a59",
+                            background: isOpen ? "#f6f1ff" : "transparent",
+                            borderLeft: `3px solid ${isActive ? "#9F5AFF" : "transparent"}`,
+                          }}
+                        >
+                          <i className={g.icon} style={{ fontSize: 18, width: 22 }} />
+                          <span className="ms-3 flex-grow-1 text-nowrap">{g.title}</span>
+                          <span className="badge rounded-pill bg-light text-secondary border me-2" style={{ fontSize: 11 }}>{g.items.length}</span>
+                          <i className={`bi bi-chevron-${isOpen ? "up" : "down"}`} style={{ fontSize: 12 }} />
+                        </div>
+                      </li>
+                      {isOpen && g.items.map((res: any) => link(res, true))}
+                    </React.Fragment>
                   );
                 })}
 
-                {visibleHostAndAgency.length > 0 && (
-                  <p className="navTitle">Host & Agency</p>
-                )}
-
-                {visibleHostAndAgency.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        path2={res?.path2}
-                        path3={res?.path3}
-                        path4={res?.path4}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
-
-                {visibleGuild.length > 0 && <p className="navTitle">Guild (Agency)</p>}
-
-                {visibleGuild.map((res: any) => (
-                  <Navigator key={res.path} name={res.name} path={res.path} navIcon={res.navIcon} onClick={res.onClick} />
-                ))}
-
-                {visibleSalary.length > 0 && <p className="navTitle">User Salary</p>}
-
-                {visibleSalary.map((res: any) => (
-                  <Navigator key={res.path} name={res.name} path={res.path} navIcon={res.navIcon} onClick={res.onClick} />
-                ))}
-
-                {visibleStaffManagement.length > 0 && (
-                  <p className="navTitle">STAFF MANAGEMENT</p>
-                )}
-
-                {visibleStaffManagement.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        path2={res?.path2}
-                        path3={res?.path3}
-                        path4={res?.path4}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
-
-                {visibleLanguageManagement.length > 0 && (
-                  <p className="navTitle">Language Management</p>
-                )}
-
-                {visibleLanguageManagement.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        path2={res?.path2}
-                        path3={res?.path3}
-                        path4={res?.path4}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
-
-                {visibleGiftAndRewards.length > 0 && (
-                  <p className="navTitle">Gift & Rewards</p>
-                )}
-
-                {visibleGiftAndRewards.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        path2={res?.path2}
-                        path3={res?.path3}
-                        path4={res?.path4}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
-
-                {visiblePackages.length > 0 && (
-                  <p className="navTitle">Packages</p>
-                )}
-
-                {visiblePackages.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        path2={res?.path2}
-                        path3={res?.path3}
-                        path4={res?.path4}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
-
-                {visibleFinance.length > 0 && (
-                  <p className="navTitle">Finance</p>
-                )}
-
-                {visibleFinance.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        path2={res?.path2}
-                        path3={res?.path3}
-                        path4={res?.path4}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
-                {visibleReportsAndIssues.length > 0 && (
-                  <p className="navTitle">Reports &amp; Issues</p>
-                )}
-
-                {visibleReportsAndIssues.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
-
-                {visibleSetting.length > 0 && (
-                  <p className="navTitle">Setting</p>
-                )}
-
-                {visibleSetting.map((res: any, i: any) => {
-                  return (
-                    <>
-                      <Navigator
-                        name={res?.name}
-                        path={res?.path}
-                        navIcon={res?.navIcon}
-                        navSVG={res?.navSVG}
-                        onClick={res?.onClick && res?.onClick}
-                      >
-                        {res?.subMenu && (
-                          <ul className={`subMenu`}>
-                            <span className="subhead">{res?.name}</span>
-                            {res?.subMenu?.map((subMenu: any) => {
-                              return (
-                                <Navigator
-                                  name={subMenu.subName}
-                                  path={subMenu.subPath}
-                                  onClick={subMenu.onClick}
-                                  key={subMenu.subPath}
-                                />
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </Navigator>
-                    </>
-                  );
-                })}
+                {logout.map((res: any) => link(res))}
               </ul>
             </nav>
           </div>
