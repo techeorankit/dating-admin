@@ -53,6 +53,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
     modules: [
       { module: "Withdrawal", label: "Withdrawal", description: "Withdrawal requests" },
       { module: "Coin Seller", label: "Coin Resellers (Agent)", description: "Register resellers, balance and trade account" },
+      { module: "Salary", label: "User Salary", description: "Salary policy, host salary, crystal withdraw" },
     ],
   },
   {

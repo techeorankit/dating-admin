@@ -395,6 +395,13 @@ const Sidebar = () => {
     { name: "Room Reward", path: "/GuildReward", module: "Family", navIcon: "bi bi-trophy-fill", onClick: handleOnClick },
   ];
 
+  //User Salary: host salary policy, monthly salaries, crystal withdrawals
+  const salary = [
+    { name: "Salary Policy", path: "/SalaryPolicy", module: "Salary", navIcon: "bi bi-table", onClick: handleOnClick },
+    { name: "Host Salary", path: "/HostSalary", module: "Salary", navIcon: "bi bi-cash-stack", onClick: handleOnClick },
+    { name: "Crystal Withdraw", path: "/CrystalWithdraw", module: "Salary", navIcon: "bi bi-gem", onClick: handleOnClick },
+  ];
+
   const staffManagement = [
     {
       name: "Roles",
@@ -436,6 +443,7 @@ const Sidebar = () => {
   const visibleGeneral = filterMenu(genralMenu);
   const visibleHostAndAgency = filterMenu(hostAndAgency);
   const visibleGuild = filterMenu(guild);
+  const visibleSalary = filterMenu(salary);
   const visibleStaffManagement = filterMenu(staffManagement);
   const visibleLanguageManagement = filterMenu(languageManagement);
   const visibleGiftAndRewards = filterMenu(giftAndRewards);
@@ -566,6 +574,12 @@ const Sidebar = () => {
                 {visibleGuild.length > 0 && <p className="navTitle">Guild (Agency)</p>}
 
                 {visibleGuild.map((res: any) => (
+                  <Navigator key={res.path} name={res.name} path={res.path} navIcon={res.navIcon} onClick={res.onClick} />
+                ))}
+
+                {visibleSalary.length > 0 && <p className="navTitle">User Salary</p>}
+
+                {visibleSalary.map((res: any) => (
                   <Navigator key={res.path} name={res.name} path={res.path} navIcon={res.navIcon} onClick={res.onClick} />
                 ))}
 
