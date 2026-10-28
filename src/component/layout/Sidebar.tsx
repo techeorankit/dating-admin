@@ -406,6 +406,7 @@ const Sidebar = () => {
   const rooms = [
     { name: "Room list", path: "/VoiceRooms", module: "Voice Room", navIcon: "bi bi-mic-fill", onClick: handleOnClick },
     { name: "Emoji Chatroom", path: "/EmojiChatroom", module: "Voice Room", navIcon: "bi bi-emoji-smile-fill", onClick: handleOnClick },
+    { name: "Chatroom Theme", path: "/ChatroomTheme", module: "Voice Room", navIcon: "bi bi-image-fill", onClick: handleOnClick },
   ];
 
   //every page by its name, so the groups below can reuse the definitions above
