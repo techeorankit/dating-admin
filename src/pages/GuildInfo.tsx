@@ -28,6 +28,9 @@ type Guild = {
   memberCount: number;
   isBlock: boolean;
   level: number;
+  exp: number;
+  levelName: string;
+  familyType: "voice" | "live";
   ownerDream: string;
   owner: { name?: string; image?: string } | null;
   commission: number;
@@ -58,6 +61,7 @@ type Form = {
   whatsapp: string;
   country: string;
   description: string;
+  familyType: "voice" | "live";
 };
 const NONE: Filters = { guildId: "", name: "", ownerDream: "", isBlock: "" };
 
@@ -126,7 +130,9 @@ const GuildInfo = () => {
   };
   const chosen = rows.filter((r) => selected.includes(r._id));
 
-  const blank: Form = { ownerDream: "", name: "", file: null, preview: "", commission: "", countryCode: "", mobileNumber: "", whatsapp: "", country: "", description: "" };
+  const blank: Form = { ownerDream: "", name: "", file: null, preview: "", commission: "", countryCode: "", mobileNumber: "", whatsapp: "", country: "", description: "", familyType: "voice" };
+  //EXP of one agency: add, take or set
+  const [expForm, setExpForm] = useState<{ g: Guild; mode: "add" | "subtract" | "set"; amount: string; note: string } | null>(null);
   const openEdit = (g: Guild) =>
     setForm({
       _id: g._id,
@@ -141,6 +147,7 @@ const GuildInfo = () => {
       whatsapp: g.whatsapp || "",
       country: g.country ? COUNTRIES.find((c) => c.name.toLowerCase() === g.country.toLowerCase())?.name || g.country : "",
       description: g.description || "",
+      familyType: g.familyType || "voice",
     });
 
   const save = async () => {
@@ -148,6 +155,7 @@ const GuildInfo = () => {
     const data = new FormData();
     if (!form._id) data.append("ownerDream", form.ownerDream.trim());
     data.append("name", form.name.trim());
+    data.append("familyType", form.familyType);
     if (form.file) data.append("image", form.file);
     if (form.kind === "agency") {
       data.append("commission", form.commission.trim());
@@ -210,6 +218,23 @@ const GuildInfo = () => {
     load();
   };
 
+  const saveExp = async () => {
+    if (!expForm) return;
+    setBusy(true);
+    try {
+      const res: any = await apiInstanceFetch.patch("api/admin/royal/guild/exp", { familyId: expForm.g._id, mode: expForm.mode, amount: expForm.amount, note: expForm.note });
+      setToast(res?.status ? "success" : "error", res?.message || "Done");
+      if (res?.status) {
+        setExpForm(null);
+        load();
+      }
+    } catch (e: any) {
+      setToast("error", e?.message || "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const manageHosts = (g: Guild) => {
     try {
       localStorage.setItem("agencyData", JSON.stringify({ ...g, _id: g._id, agencyCode: g.agencyCode }));
@@ -236,7 +261,7 @@ const GuildInfo = () => {
   };
 
   const pick = (file: File | null) => form && setForm({ ...form, file, preview: file ? URL.createObjectURL(file) : form.preview });
-  const columns = 18 + (canEdit || canDelete ? 1 : 0);
+  const columns = 19 + (canEdit || canDelete ? 1 : 0);
   const countryOptions = useMemo(() => COUNTRIES.map((c) => <option key={c.name} value={c.name} />), []);
 
   return (
@@ -283,6 +308,7 @@ const GuildInfo = () => {
                 <th>Owner Dream ID</th>
                 <th>Level</th>
                 <th>Members</th>
+                <th title="Agency level, EXP and type (Agency Level page)">Level / EXP</th>
                 <th>Commission (%)</th>
                 <th>Email</th>
                 <th>Mobile Number</th>
@@ -334,6 +360,15 @@ const GuildInfo = () => {
                       </td>
                       <td>{g.level}</td>
                       <td>{g.memberCount}</td>
+                      <td className="text-nowrap">
+                        {g.hasGuild || g.kind === "guild" ? (
+                          <>
+                            <span className="badge bg-warning-subtle text-dark border">Level {g.levelName || "-"}</span>
+                            <div className="text-muted">{(g.exp || 0).toLocaleString()} EXP</div>
+                            <div className="text-muted text-capitalize">{g.familyType || "voice"}</div>
+                          </>
+                        ) : "—"}
+                      </td>
                       <td>{agency ? `${formatCoins(g.commission)} %` : "—"}</td>
                       <td className="text-lowercase">{g.email || "—"}</td>
                       <td className="text-nowrap">{g.countryCode && g.mobileNumber ? `+${g.countryCode} ${g.mobileNumber}` : "—"}</td>
@@ -383,6 +418,9 @@ const GuildInfo = () => {
                             {canEdit && (
                               <button className="btn btn-sm btn-outline-success" onClick={() => openEdit(g)}><i className="bi bi-pencil me-1" />Edit</button>
                             )}
+                            {canEdit && (g.hasGuild || g.kind === "guild") && (
+                              <button className="btn btn-sm btn-outline-warning" onClick={() => setExpForm({ g, mode: "add", amount: "", note: "" })} title="Add, take or set the agency's EXP"><i className="bi bi-stars me-1" />EXP</button>
+                            )}
                             {canDelete && (
                               <button className="btn btn-sm btn-outline-danger" disabled={busy} onClick={() => remove([g])} aria-label={`Delete ${g.name}`}>
                                 <i className="bi bi-trash me-1" />Delete
@@ -401,6 +439,29 @@ const GuildInfo = () => {
       </div>
       <Pager total={total} page={page} size={size} onPage={setPage} onSize={(s) => { setSize(s); setPage(1); }} />
 
+      <Dialog open={Boolean(expForm)} onClose={() => !busy && setExpForm(null)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: 3 } }}>
+        <DialogTitle sx={{ fontWeight: 700, display: "flex", alignItems: "center" }}>
+          EXP · {expForm?.g.name}
+          <IconButton sx={{ ml: "auto" }} onClick={() => setExpForm(null)} aria-label="Close"><CloseIcon /></IconButton>
+        </DialogTitle>
+        {expForm && (
+          <DialogContent dividers>
+            <p className="small mb-2">Now: <b>Level {expForm.g.levelName || "-"}</b> · {(expForm.g.exp || 0).toLocaleString()} EXP</p>
+            <div className="btn-group w-100 mb-2" role="group">
+              {(["add", "subtract", "set"] as const).map((m) => (
+                <button key={m} type="button" className={`btn btn-sm ${expForm.mode === m ? "btn-primary" : "btn-outline-primary"}`} onClick={() => setExpForm({ ...expForm, mode: m })}>
+                  {m === "add" ? "Add" : m === "subtract" ? "Take" : "Set to"}
+                </button>
+              ))}
+            </div>
+            <input className="form-control mb-2" inputMode="numeric" placeholder="EXP" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value.replace(/[^\d]/g, "") })} />
+            <input className="form-control mb-2" maxLength={100} placeholder="Note (optional, saved in the operation record)" value={expForm.note} onChange={(e) => setExpForm({ ...expForm, note: e.target.value })} />
+            <div className="small text-muted mb-2">The level and member cap follow the new EXP (levels are set on the Agency Level page).</div>
+            <button className="btn btn-primary w-100" disabled={busy || !expForm.amount} onClick={saveExp}>{busy ? "Saving…" : "Save"}</button>
+          </DialogContent>
+        )}
+      </Dialog>
+
       <Dialog open={Boolean(form)} onClose={() => !busy && setForm(null)} fullWidth maxWidth={form?.kind === "agency" ? "sm" : "xs"} PaperProps={{ sx: { borderRadius: 3 } }}>
         <DialogTitle sx={{ fontWeight: 700, display: "flex", alignItems: "center" }}>
           {form?._id ? (form.kind === "agency" ? "Edit agency" : "Edit guild") : "New guild"}
@@ -413,6 +474,11 @@ const GuildInfo = () => {
             {!form._id && <div className="small text-muted mb-2">The owner must not be in another guild. The new guild also shows on the Agency page. To change the owner, use Guild members → Revise.</div>}
             <label className="form-label small fw-semibold mb-1 mt-1">{form.kind === "agency" ? "Agency / guild name" : "Guild name"}</label>
             <input className="form-control mb-2" maxLength={30} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <label className="form-label small fw-semibold mb-1">Type (shown in the app)</label>
+            <select className="form-select mb-2" value={form.familyType} onChange={(e) => setForm({ ...form, familyType: e.target.value as Form["familyType"] })}>
+              <option value="voice">Voice</option>
+              <option value="live">Live</option>
+            </select>
 
             {form.kind === "agency" && (
               <div className="row g-2 mb-2">

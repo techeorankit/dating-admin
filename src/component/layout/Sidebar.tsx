@@ -388,6 +388,7 @@ const Sidebar = () => {
   //the app's agencies (guilds): owner + members (anchors)
   const guild = [
     { name: "Guild information", path: "/GuildInfo", module: "Family", navIcon: "bi bi-people-fill", onClick: handleOnClick },
+    { name: "Agency Level", path: "/AgencyLevel", module: "Family", navIcon: "bi bi-bar-chart-steps", onClick: handleOnClick },
     { name: "Guild members", path: "/GuildMembers", module: "Family", navIcon: "bi bi-person-lines-fill", onClick: handleOnClick },
     { name: "Anchor operation record", path: "/GuildOperations", module: "Family", navIcon: "bi bi-journal-text", onClick: handleOnClick },
     { name: "Guild Earning", path: "/GuildRewards", module: "Family", navIcon: "bi bi-cash-coin", onClick: handleOnClick },
