@@ -420,7 +420,7 @@ const Sidebar = () => {
     { key: "guild", title: "Guild (Agency)", icon: "bi bi-buildings-fill", items: [...guild, ...pick("BD Management")] },
     { key: "salary", title: "User Salary", icon: "bi bi-cash-coin", items: salary },
     { key: "rooms", title: "Party Rooms", icon: "bi bi-mic-fill", items: rooms },
-    { key: "store", title: "Gifts & Store", icon: "bi bi-gift-fill", items: [...giftAndRewards, ...pick("Mall Items", "SVIP & Nobility", "Medals")] },
+    { key: "store", title: "Gifts & Store", icon: "bi bi-gift-fill", items: [...giftAndRewards, ...pick("Mall Items"), { name: "Special ID", path: "/SpecialIds", module: "Mall", navIcon: "bi bi-123", onClick: handleOnClick }, ...pick("SVIP & Nobility", "Medals")] },
     { key: "plans", title: "Coin & VIP Plans", icon: "bi bi-box-seam-fill", items: packages },
     { key: "finance", title: "Finance", icon: "bi bi-wallet-fill", items: [...finance, ...pick("Coin Resellers (Agent)")] },
     { key: "content", title: "Content", icon: "bi bi-megaphone-fill", items: [...pick("Moments", "App Banners", "Official Notices"), ...languageManagement] },
