@@ -18,7 +18,7 @@ const MallItems = () => {
   return (
     <div className="userPage">
       <Title name="Mall Items" />
-      <p className="text-muted small">Avatar frames, vehicles, entry effects, chat bubbles, headwear and special IDs (the item name is the ID, e.g. 888888) users can buy with coins (for themselves or as a gift). Prices are per period.</p>
+      <p className="text-muted small">Avatar frames, vehicles, entry effects, chat bubbles, headwear and special IDs (the item name is the ID, e.g. 888888) users can buy with coins (for themselves or as a gift). Prices are per period. To send an item to someone, enter their Dream ID in <b>Send to user</b> while adding or editing it.</p>
       <CatalogueManager
         endpoint="api/admin/royal/storeItem"
         entityName="item"
@@ -37,6 +37,8 @@ const MallItems = () => {
           { key: "vipOnly", label: "VIP only", type: "checkbox" },
           { key: "isFeatured", label: "Featured", type: "checkbox" },
           { key: "isActive", label: "Active", type: "checkbox", defaultValue: true },
+          { key: "giveTo", label: "Send to user (Dream ID, optional)", type: "text", help: "Saving also puts this item in that user's bag for free (worn if they wear nothing of this kind). Leave empty to only save the item." },
+          { key: "giveDays", label: "Days for that user (optional)", type: "number", help: "Empty = the item's duration." },
         ]}
         columns={[
           { label: "Preview", render: (r) => (r.image ? <img src={getImageUrl(r.image)} alt="" height={44} /> : "—") },
