@@ -171,7 +171,7 @@ const SellerWithdrawHistory = () => {
                       <td>{r.paymentMethod || "—"}</td>
                       <td className="text-start">
                         {r.reference && <div><span className="text-muted">Ref:</span> {r.reference}</div>}
-                        {Object.entries(r.paymentDetails || {}).map(([k, v]) => <div key={k}><span className="text-muted">{k}:</span> {v}</div>)}
+                        {Object.entries(r.paymentDetails || {}).map(([k, v]) => <div key={k} style={{ whiteSpace: "pre-line" }}><span className="text-muted">{k}:</span> {v}</div>)}
                         {r.reason && <div className="text-muted">{r.reason}</div>}
                       </td>
                       <td><span className={`badge ${r.source === "admin" ? "bg-primary" : "bg-info text-dark"}`}>{r.source === "admin" ? "Admin panel" : "App request"}</span></td>

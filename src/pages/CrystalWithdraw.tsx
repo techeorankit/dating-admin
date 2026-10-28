@@ -157,7 +157,7 @@ const CrystalWithdraw = () => {
                       <td>{r.crystals.toLocaleString("en-US")}</td>
                       <td className="fw-bold">{usd(r.usd)}</td>
                       <td>{r.paymentMethod}</td>
-                      <td className="text-start">{Object.entries(r.paymentDetails || {}).map(([k, v]) => <div key={k}><span className="text-muted">{k}:</span> {v}</div>)}</td>
+                      <td className="text-start">{Object.entries(r.paymentDetails || {}).map(([k, v]) => <div key={k} style={{ whiteSpace: "pre-line" }}><span className="text-muted">{k}:</span> {v}</div>)}</td>
                       <td>
                         <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span>
                         {r.reason && <div className="text-muted">{r.reason}</div>}
