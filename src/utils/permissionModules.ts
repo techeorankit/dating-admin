@@ -63,6 +63,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
       { module: "Voice Room", label: "Room list", description: "Rooms: ban, hide, pin, recommend, revise, mics, gifts, chat" },
       { module: "User Role", label: "Roles & Frames", description: "Give users special roles and frames" },
       { module: "Official Verify", label: "Official Verify", description: "Blue tick of users, rooms and coin sellers" },
+      { module: "Games", label: "Games", description: "Food Carnival, Fruit Spin, Turbo Race: on/off, timing, chips, odds, rounds and bets" },
       { module: "Mall", label: "Mall Items", description: "Mall items and special IDs" },
       { module: "SVIP & Nobility", label: "SVIP & Nobility", description: "SVIP and nobility tiers" },
       { module: "Medal", label: "Medals", description: "Medals, award and revoke" },
