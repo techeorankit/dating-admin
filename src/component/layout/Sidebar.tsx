@@ -416,7 +416,7 @@ const Sidebar = () => {
 
   //the sidebar: Dashboard, then one collapsible group per area, then LogOut (Host & Agency pages are hidden)
   const groups: { key: string; title: string; icon: string; items: any[] }[] = [
-    { key: "users", title: "Users", icon: "bi bi-people-fill", items: [...pick("User"), { name: "Wealth & Charm Level", path: "/UserLevel", module: "User", navIcon: "bi bi-bar-chart-line-fill", onClick: handleOnClick }, { name: "Official Verify", path: "/OfficialVerify", module: "Official Verify", navIcon: "bi bi-patch-check-fill", onClick: handleOnClick }, ...pick("Ban Management", "Roles & Frames")] },
+    { key: "users", title: "Users", icon: "bi bi-people-fill", items: [...pick("User"), { name: "Wealth & Charm Level", path: "/UserLevel", module: "User", navIcon: "bi bi-bar-chart-line-fill", onClick: handleOnClick }, { name: "Official Verify", path: "/OfficialVerify", module: "Official Verify", navIcon: "bi bi-patch-check-fill", onClick: handleOnClick }, { name: "Account Password", path: "/AccountPassword", module: "User", navIcon: "bi bi-key-fill", onClick: handleOnClick }, ...pick("Ban Management", "Roles & Frames")] },
     { key: "guild", title: "Guild (Agency)", icon: "bi bi-buildings-fill", items: [...guild, ...pick("BD Management")] },
     { key: "salary", title: "User Salary", icon: "bi bi-cash-coin", items: salary },
     { key: "rooms", title: "Party Rooms", icon: "bi bi-mic-fill", items: rooms },
