@@ -80,6 +80,7 @@ const CreateGift = () => {
   const currentImagePath = String(imagePath ?? "").trim();
   const hasChanges =
     !isEdit ||
+    name.trim() !== String(dialogueData?.giftAll?.title ?? "").trim() ||
     currentCoin !== originalCoin ||
     currentGiftCategoryId !== originalGiftCategoryId ||
     currentImagePath !== originalImagePath;
@@ -91,7 +92,7 @@ const CreateGift = () => {
   useEffect(() => {
     if (dialogueData) {
       setMongoId(dialogueData?.giftAll?._id);
-      setName(dialogueData?.giftAll?.name);
+      setName(dialogueData?.giftAll?.title ?? "");
       setCoin(dialogueData?.giftAll?.coin);
       setImagePath(baseURL + dialogueData?.giftAll.image?.replace(/\\/g, "/"));
 
@@ -142,10 +143,11 @@ const CreateGift = () => {
     }
 
     let formData = new FormData();
+    formData.append("title", name.trim());
     formData.append("coin", coin);
-    formData.append("image", image);
+    if (image) formData.append("image", image);
     formData.append("giftCategoryId", giftCategoryId);
-    formData.append("type", image?.type === "image/gif" ? "2" : "1");
+    if (image) formData.append("type", image.type === "image/gif" ? "2" : "1");
 
     if (mongoId) {
       dispatch(updateGift({ data: formData, giftId: mongoId }));
@@ -200,6 +202,10 @@ const CreateGift = () => {
                           </p>
                         )}
                       </div>
+                    </div>
+                    <div className="col-12 mt-2">
+                      <label htmlFor="gift-title">Gift name</label>
+                      <input id="gift-title" className="form-control" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter gift name" />
                     </div>
                     <div className="col-12 mt-2">
                       <ExInput

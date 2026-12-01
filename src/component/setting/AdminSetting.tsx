@@ -44,6 +44,7 @@ interface ErrorState {
   minCoinsToConvert: string;
   adminCommissionRate: string;
   maxFreeChatMessages: string;
+  liveGuestSeats?: string;
   chatInteractionRate: string;
   maleRandomCallRate: string;
   femalRandomCallRate: string;
@@ -81,6 +82,7 @@ const AdminSetting = () => {
   const [isUnderMaintenance, setIsUnderMaintenance] = useState<boolean>(false);
   const [chatInteractionRate, setChatInteractionRate] = useState("");
   const [maxFreeChatMessages, setMaxFreeChatMessages] = useState("");
+  const [liveGuestSeats, setLiveGuestSeats] = useState<any>("4");
   const [adminCommissionRate, setAdminCommissionRate] = useState("");
 
   const [maleRandomCallRate, setMaleRandomCallRate] = useState("");
@@ -170,6 +172,7 @@ const AdminSetting = () => {
     setMinCoinsToConvert(setting?.minCoinsToConvert);
     setAdminCommissionRate(setting?.adminCommissionRate);
     setMaxFreeChatMessages(setting?.maxFreeChatMessages);
+    setLiveGuestSeats(setting?.liveGuestSeats ?? 4);
     setChatInteractionRate(setting?.chatInteractionRate);
     setMaleRandomCallRate(setting?.maleRandomCallRate);
     setFemaleRandomCallRate(setting?.femaleRandomCallRate);
@@ -296,6 +299,7 @@ const AdminSetting = () => {
       "minCoinsToConvert",
       "adminCommissionRate",
       "maxFreeChatMessages",
+      "liveGuestSeats",
       "chatInteractionRate",
       "audioPrivateCallRate",
       "videoPrivateCallRate",
@@ -315,6 +319,7 @@ const AdminSetting = () => {
       minCoinsToConvert,
       adminCommissionRate,
       maxFreeChatMessages,
+      liveGuestSeats,
       chatInteractionRate,
       audioPrivateCallRate,
       videoPrivateCallRate,
@@ -463,6 +468,7 @@ const AdminSetting = () => {
     setMinCoinsToConvert(initialData?.minCoinsToConvert);
     setAdminCommissionRate(initialData?.adminCommissionRate);
     setMaxFreeChatMessages(initialData?.maxFreeChatMessages);
+    setLiveGuestSeats(initialData?.liveGuestSeats ?? 4);
     setChatInteractionRate(initialData?.chatInteractionRate);
     setMaleRandomCallRate(initialData?.maleRandomCallRate);
     setFemaleRandomCallRate(initialData?.femaleRandomCallRate);
@@ -984,6 +990,23 @@ const AdminSetting = () => {
                               maxFreeChatMessages: "",
                             });
                           }
+                        }}
+                      />
+                      <ExInput
+                        type={`number`}
+                        id={`liveGuestSeats`}
+                        name={`liveGuestSeats`}
+                        label={`Go Live Guest Seats (1 - 8)`}
+                        placeholder={`Seats shown on the right side of a live (host not counted)`}
+                        errorMessage={error.liveGuestSeats && error.liveGuestSeats}
+                        value={liveGuestSeats}
+                        onChange={(e: any) => {
+                          setLiveGuestSeats(e.target.value);
+                          const v = Number(e.target.value);
+                          return setError({
+                            ...error,
+                            liveGuestSeats: !e.target.value || !Number.isInteger(v) || v < 1 || v > 8 ? `Live guest seats must be a whole number from 1 to 8` : "",
+                          });
                         }}
                       />
                       <ExInput

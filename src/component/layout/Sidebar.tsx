@@ -427,7 +427,7 @@ const Sidebar = () => {
     { key: "content", title: "Content", icon: "bi bi-megaphone-fill", items: [...pick("Moments", "App Banners", "Official Notices"), ...languageManagement] },
     { key: "reports", title: "Reports", icon: "bi bi-flag-fill", items: pick("Report Reason", "Report") },
     { key: "staff", title: "Staff", icon: "bi bi-person-badge-fill", items: staffManagement },
-    { key: "settings", title: "Settings", icon: "bi bi-gear-fill", items: pick("Royal Settings", "Setting", "Profile") },
+    { key: "settings", title: "Settings", icon: "bi bi-gear-fill", items: [{ name: "App Navigation", path: "/AppNavigation", module: "App Navigation", navIcon: "bi bi-menu-button-wide-fill", onClick: handleOnClick }, ...pick("Royal Settings", "Setting", "Profile")] },
   ]
     .map((g) => ({ ...g, items: filterMenu(g.items) }))
     .filter((g) => g.items.length > 0);

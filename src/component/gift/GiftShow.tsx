@@ -248,7 +248,7 @@ export default function GiftShow() {
                               }}
                             />
                             <h5 style={{ margin: "20px 0px", fontWeight: "400" }} className="d-flex align-items-center justify-content-center gap-2">
-                              <span>{item?.coin}</span>
+                              <span>{item?.title || "Gift"} · {item?.coin}</span>
                               <img src={`${basePath}/images/coin.webp`} alt="Coin" height={22} width={22} />
                             </h5>
                             <div className="action-button">

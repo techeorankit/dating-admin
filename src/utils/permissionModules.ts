@@ -70,6 +70,7 @@ export const MODULE_SECTIONS: ModuleSection[] = [
       { module: "Moment", label: "Moments", description: "Hide or delete moments" },
       { module: "Family", label: "Guild (Agency)", description: "Guild info, members, operation record, guild earning" },
       { module: "Banner", label: "App Banners", description: "Party & Message banners: add, dates, change, hide, delete" },
+      { module: "App Navigation", label: "App Navigation", description: "Bottom bar and top header bar: items, icons, order, hide, disable, background" },
       { module: "Announcement", label: "Official Notices", description: "Official announcements" },
       { module: "Royal Settings", label: "Royal Settings", description: "Levels, rewards and other app settings" },
     ],

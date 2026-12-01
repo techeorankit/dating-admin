@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useState } from "react";
 type Level = { level: number; days: number; hours: number; target: number; hostSalary: number; agencySalary: number; bdSalary: number; totalSalary: number };
 type Policy = { _id: string; type: "live" | "audio"; title: string; levels: Level[]; rules: string[]; isActive: boolean };
 type Row = Record<"days" | "hours" | "target" | "hostSalary" | "agencySalary" | "bdSalary", string>;
-type Settings = { crystalsPerDollar: string; coinsPerCrystal: string; minCrystalWithdraw: string; minCrystalTransfer: string; minCrystalRecharge: string; crystalWithdrawFromDay: string; crystalWithdrawTips: string; salaryAutoPay: boolean };
+type Settings = { crystalsPerDollar: string; coinsPerCrystal: string; minCrystalWithdraw: string; minCrystalTransfer: string; minCrystalRecharge: string; crystalWithdrawFromDay: string; crystalWithdrawTips: string; salaryAutoPay: boolean; withdrawNeedsAgency: boolean };
 
 //column colours of the client's poster
 const COLS: { key: keyof Row; label: string; sub: string; color: string }[] = [
@@ -54,7 +54,7 @@ const SalaryPolicy = () => {
       .then(([p, s]: any[]) => {
         if (!p?.status) return setToast("error", p?.message || "Could not load the policy");
         setPolicies(p.data || []);
-        if (s?.status) setSettings({ crystalsPerDollar: String(s.data.crystalsPerDollar), coinsPerCrystal: String(s.data.coinsPerCrystal), minCrystalWithdraw: String(s.data.minCrystalWithdraw), minCrystalTransfer: String(s.data.minCrystalTransfer), minCrystalRecharge: String(s.data.minCrystalRecharge), crystalWithdrawFromDay: String(s.data.crystalWithdrawFromDay), crystalWithdrawTips: s.data.crystalWithdrawTips || "", salaryAutoPay: s.data.salaryAutoPay });
+        if (s?.status) setSettings({ crystalsPerDollar: String(s.data.crystalsPerDollar), coinsPerCrystal: String(s.data.coinsPerCrystal), minCrystalWithdraw: String(s.data.minCrystalWithdraw), minCrystalTransfer: String(s.data.minCrystalTransfer), minCrystalRecharge: String(s.data.minCrystalRecharge), crystalWithdrawFromDay: String(s.data.crystalWithdrawFromDay), crystalWithdrawTips: s.data.crystalWithdrawTips || "", salaryAutoPay: s.data.salaryAutoPay, withdrawNeedsAgency: s.data.withdrawNeedsAgency !== false });
       })
       .catch((e: any) => setToast("error", e?.message || "Could not load the policy"))
       .finally(() => setLoading(false));
@@ -222,6 +222,11 @@ const SalaryPolicy = () => {
                   <input type="checkbox" className="form-check-input" checked={settings.salaryAutoPay} onChange={(e) => setSettings({ ...settings, salaryAutoPay: e.target.checked })} disabled={!editable} />
                   <span className="form-check-label">Pay last month automatically on the 1st</span>
                 </label>
+                <label className="form-check form-switch small mb-1">
+                  <input type="checkbox" className="form-check-input" checked={settings.withdrawNeedsAgency} onChange={(e) => setSettings({ ...settings, withdrawNeedsAgency: e.target.checked })} disabled={!editable} />
+                  <span className="form-check-label">Withdraw only for agency members</span>
+                </label>
+                <div className="small text-muted mb-3">When on, the Withdraw button on the app profile shows only after a user creates or joins an agency (guild owner, member or agency host); the server also refuses withdrawals from anyone else. Coin sellers can always withdraw.</div>
                 {editable && <button className="btn btn-primary w-100" disabled={busy} onClick={saveSettings}>{busy ? "Saving…" : "Save"}</button>}
               </div>
             )}

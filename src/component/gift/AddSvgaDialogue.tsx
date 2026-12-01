@@ -65,6 +65,7 @@ const AddSvgaDialogue = () => {
   const currentGiftCategoryName = String(giftCategoryName ?? "").trim();
   const hasChanges =
     !isEdit ||
+    name.trim() !== String(dialogueData?.giftAll?.title ?? "").trim() ||
     currentCoin !== originalCoin ||
     currentGiftCategoryName !== originalGiftCategoryId;
 
@@ -82,7 +83,7 @@ const AddSvgaDialogue = () => {
   useEffect(() => {
     if (dialogueData) {
       setMongoId(dialogueData?.giftAll?._id);
-      setName(dialogueData?.giftAll?.name);
+      setName(dialogueData?.giftAll?.title ?? "");
       setCoin(dialogueData?.giftAll?.coin);
       setGiftCategoryId(dialogueData?.giftData?._id);
       setImagePath(baseURL + dialogueData?.giftAll?.image);
@@ -213,20 +214,21 @@ const AddSvgaDialogue = () => {
     };
 
     if (!coin) newError.coin = "Coin is required";
-    if (!image) newError.image = "Image is required";
+    if (!image && !isEdit) newError.image = "Image is required";
     if (!giftCategoryName) newError.giftCategory = "Gift Category is required";
 
-    if (!coin || !image || !giftCategoryName) {
+    if (!coin || (!image && !isEdit) || !giftCategoryName) {
       setError(newError);
       return;
     } else {
       let formData = new FormData();
+      formData.append("title", name.trim());
       formData.append("coin", coin);
-      formData.append("svgaImage", image);
+      if (image) formData.append("svgaImage", image);
       formData.append("giftCategoryId", giftCategoryName);
 
       if (mongoId) {
-        formData.append("image", imageData);
+        if (imageData) formData.append("image", imageData);
       } else {
         for (let i = 0; i < images.length; i++) {
           formData.append("image", images[i]);
@@ -316,6 +318,10 @@ const AddSvgaDialogue = () => {
                     </div>
                   </div>
                   <div className="col-12 mt-2">
+                    <label htmlFor="gift-title">Gift name</label>
+                    <input id="gift-title" className="form-control" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter gift name" />
+                  </div>
+                  <div className="col-12 mt-2">
                     <ExInput
                       label={"Coin"}
                       name={"coin"}
@@ -399,7 +405,7 @@ const AddSvgaDialogue = () => {
                   <Button
                     type={`submit`}
                     className={` text-white m10-left submitButton`}
-                    disabled={!image || (isEdit && !hasChanges)}
+                    disabled={(!image && !isEdit) || (isEdit && !hasChanges)}
                     btnName={dialogueData ? "Update" : "Submit"}
                     text={`Submit`}
                     // style={{ backgroundColor: "#1ebc1e", opacity: !image ? 0.5 : 1 }}

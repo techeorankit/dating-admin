@@ -172,12 +172,7 @@ const RoleList = () => {
                       label: "Edit",
                       icon: IconEdit,
                       color: "#666666",
-                      onClick: () => {
-                        if (
-                          row?._id === "69a94a17b69f0f498a832c74"
-                        )
-                        dispatch(openDialog({ type: "role", data: row }));
-                      },
+                      onClick: () => dispatch(openDialog({ type: "role", data: row })),
                     }
                     : undefined,
                   can("Role", "Delete")
