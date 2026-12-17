@@ -30,12 +30,14 @@ type RoomRow = {
   seatCount: number;
   charmToday: number;
   mode?: "audio" | "video";
+  country?: string;
 };
+type RoomCountry = { key: string; name: string; code: string; flag: string };
 type Flag = "isSuspended" | "isHidden" | "isPinned" | "isRecommended";
-type Filters = { name: string; tag: string; roomId: string; hide: string; recommended: boolean; pinned: boolean; ownerDream: string };
-const NO_FILTERS: Filters = { name: "", tag: "", roomId: "", hide: "", recommended: false, pinned: false, ownerDream: "" };
+type Filters = { name: string; tag: string; roomId: string; hide: string; recommended: boolean; pinned: boolean; ownerDream: string; country: string };
+const NO_FILTERS: Filters = { name: "", tag: "", roomId: "", hide: "", recommended: false, pinned: false, ownerDream: "", country: "" };
 
-type Revise = { row: RoomRow; name: string; category: string; announcement: string; welcomeMessage: string; removeCover: boolean; password: string; removePassword: boolean };
+type Revise = { row: RoomRow; name: string; category: string; country: string; announcement: string; welcomeMessage: string; removeCover: boolean; password: string; removePassword: boolean };
 type Seat = { index: number; isLocked: boolean; user: Person | null };
 type Mic = { row: RoomRow; seatCount: number; micMode: string; mode: string; seatCounts: number[]; seats: Seat[]; locked: number[] };
 type Gift = { _id: string; sender: Person | null; receiver: Person | null; giftImage: string; giftCount: number; giftCoin: number; coins: number; createdAt: string };
@@ -60,6 +62,13 @@ const VoiceRooms = () => {
   const [applied, setApplied] = useState<Filters>(NO_FILTERS);
   const [rows, setRows] = useState<RoomRow[]>([]);
   const [tags, setTags] = useState<string[]>([]);
+  const [countries, setCountries] = useState<RoomCountry[]>([]);
+  //"" = Global; a country with a tab shows its flag, any other country is listed as it is
+  const countryLabel = (key?: string) => {
+    if (!key) return "🌐 Global";
+    const c = countries.find((x) => x.key === key);
+    return c ? `${c.flag} ${c.name}` : `${key.replace(/\b\w/g, (l) => l.toUpperCase())} (Global tab)`;
+  };
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
@@ -84,6 +93,7 @@ const VoiceRooms = () => {
     if (applied.recommended) q.set("recommended", "true");
     if (applied.pinned) q.set("pinned", "true");
     if (applied.ownerDream.trim()) q.set("ownerDream", applied.ownerDream.trim());
+    if (applied.country) q.set("country", applied.country);
     apiInstanceFetch
       .get(`api/admin/voiceRoom/roomList?${q.toString()}`)
       .then((res: any) => {
@@ -91,6 +101,7 @@ const VoiceRooms = () => {
         setRows(res.data?.rows || []);
         setTotal(res.data?.total || 0);
         setTags((res.data?.tags || []).filter(Boolean));
+        setCountries(res.data?.countries || []);
         setSelected([]);
       })
       .catch((e: any) => setToast("error", e?.message || "Could not load rooms"))
@@ -143,7 +154,7 @@ const VoiceRooms = () => {
 
   const saveRevise = () => {
     if (!revise) return;
-    const body: Record<string, unknown> = { name: revise.name, category: revise.category, announcement: revise.announcement, welcomeMessage: revise.welcomeMessage };
+    const body: Record<string, unknown> = { name: revise.name, category: revise.category, country: revise.country, announcement: revise.announcement, welcomeMessage: revise.welcomeMessage };
     if (revise.removeCover) body.removeCover = true;
     if (revise.removePassword) body.removePassword = true;
     else if (revise.password) body.password = revise.password;
@@ -240,6 +251,14 @@ const VoiceRooms = () => {
         </div>
         {text("Homeowner Dream", "ownerDream")}
         <div className="d-flex align-items-center gap-2">
+          <label className="fw-semibold small" style={{ minWidth: 120, textAlign: "right" }}>Country tab</label>
+          <select className="form-select form-select-sm" style={{ width: 190 }} value={filters.country} onChange={(e) => setFilters({ ...filters, country: e.target.value })}>
+            <option value="">All</option>
+            <option value="global">🌐 Global</option>
+            {countries.map((c) => <option key={c.key} value={c.key}>{c.flag} {c.name}</option>)}
+          </select>
+        </div>
+        <div className="d-flex align-items-center gap-2">
           <button className="btn btn-sm text-white px-3" style={{ background: "#20b2aa" }} onClick={search}>
             <i className="bi bi-search me-1" />search
           </button>
@@ -275,6 +294,7 @@ const VoiceRooms = () => {
                 <th>Room cover</th>
                 <th>Room Name</th>
                 <th>Room tags</th>
+                <th>Country</th>
                 <th>Room number</th>
                 <th>Lock or lock?</th>
                 <th>password</th>
@@ -290,9 +310,9 @@ const VoiceRooms = () => {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={17} className="p-4">Loading…</td></tr>
+                <tr><td colSpan={18} className="p-4">Loading…</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={17} className="p-4 text-muted">No rooms.</td></tr>
+                <tr><td colSpan={18} className="p-4 text-muted">No rooms.</td></tr>
               ) : (
                 rows.map((r) => (
                   <tr key={r._id} className={selected.includes(r._id) ? "table-active" : ""}>
@@ -314,6 +334,7 @@ const VoiceRooms = () => {
                     </td>
                     <td style={{ maxWidth: 140 }}>{r.name}</td>
                     <td className="text-primary">{r.category}</td>
+                    <td className="text-nowrap">{countryLabel(r.country)}</td>
                     <td className="text-primary">{r.roomId}</td>
                     <td>{r.isPasswordProtected ? <span className="text-danger">yes</span> : "no"}</td>
                     <td>{r.isPasswordProtected ? <span title="Stored encrypted; set a new one in Revise">••••</span> : ""}</td>
@@ -334,7 +355,7 @@ const VoiceRooms = () => {
                     <td className="text-start">
                       {editable &&
                         link("Revise", "bi-pencil-square", () =>
-                          setRevise({ row: r, name: r.name, category: r.category, announcement: r.announcement || "", welcomeMessage: r.welcomeMessage || "", removeCover: false, password: "", removePassword: false }),
+                          setRevise({ row: r, name: r.name, category: r.category, country: r.country || "", announcement: r.announcement || "", welcomeMessage: r.welcomeMessage || "", removeCover: false, password: "", removePassword: false }),
                         )}
                       {link("View gift history", "bi-gift", () => loadGifts(r))}
                       {editable && link("Microphone position settings", "bi-mic", () => openMic(r))}
@@ -378,6 +399,13 @@ const VoiceRooms = () => {
                 <input className="form-control" maxLength={20} list="room-tags" value={revise.category} onChange={(e) => setRevise({ ...revise, category: e.target.value })} />
               </div>
             </div>
+            <label className="form-label small fw-semibold mb-1 mt-2">Country (chatroom list tab in the app)</label>
+            <select className="form-select" value={revise.country} onChange={(e) => setRevise({ ...revise, country: e.target.value })}>
+              <option value="">🌐 Global</option>
+              {countries.map((c) => <option key={c.key} value={c.key}>{c.flag} {c.name}</option>)}
+              {revise.country && !countries.some((c) => c.key === revise.country) && <option value={revise.country}>{countryLabel(revise.country)}</option>}
+            </select>
+            <div className="form-text">Country tabs are set in Royal Settings → Chatroom country tabs.</div>
             <label className="form-label small fw-semibold mb-1 mt-2">Room Announcement</label>
             <textarea className="form-control" rows={3} maxLength={300} value={revise.announcement} onChange={(e) => setRevise({ ...revise, announcement: e.target.value })} />
             <label className="form-label small fw-semibold mb-1 mt-2">Welcome message</label>

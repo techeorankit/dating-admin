@@ -5,13 +5,15 @@ import { apiInstanceFetch } from "@/utils/ApiInstance";
 import { setToast } from "@/utils/toastServices";
 import { getImageUrl } from "@/utils/getImageUrl";
 import { useRouter } from "next/router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import countriesData from "@/api/countries.json";
 
 type Prize = { label: string; coins: number; weight: number };
 type CpReward = { rank: number; role: "recipient" | "originator"; items: string[]; days: number; coins: number };
 type ItemOption = { _id: string; name: string; image: string; category: string; isActive: boolean };
 type StarReward = { list: "giving" | "receiving"; rank: number; items: string[]; days: number; coins: number };
 type GiftOption = { _id: string; image: string; coin: number };
+type RoomCountry = { key: string; name: string; code: string; flag: string };
 
 const STAR_SLOTS: { list: "giving" | "receiving"; rank: number }[] = (["giving", "receiving"] as const).flatMap((list) => [1, 2, 3].map((rank) => ({ list, rank })));
 
@@ -52,6 +54,17 @@ const RoyalSettings = () => {
   const [starRewards, setStarRewards] = useState<StarReward[]>([]);
   const [giftOptions, setGiftOptions] = useState<GiftOption[]>([]);
   const [starGiftIds, setStarGiftIds] = useState<string[]>([]);
+  const [roomCountries, setRoomCountries] = useState<RoomCountry[]>([]);
+  const [addCountry, setAddCountry] = useState("");
+  //every country of the world, A–Z, for the "add a tab" picker
+  const worldCountries = useMemo(
+    () =>
+      (countriesData as { name?: { common?: string }; cca2?: string; flag?: string }[])
+        .map((c) => ({ key: String(c?.name?.common || "").toLowerCase(), name: String(c?.name?.common || ""), code: String(c?.cca2 || ""), flag: String(c?.flag || "") }))
+        .filter((c) => c.name)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [],
+  );
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -68,6 +81,7 @@ const RoyalSettings = () => {
           setItemOptions(res.data?.cpItemOptions || []);
           setGiftOptions(res.data?.giftOptions || []);
           setStarGiftIds((res.data?.starGiftIds || []).map(String));
+          setRoomCountries(res.data?.roomCountries || []);
           setStarRewards(
             STAR_SLOTS.map((slot) => {
               const r = (res.data?.starRewards || []).find((x: StarReward) => x.rank === slot.rank && x.list === slot.list);
@@ -91,7 +105,7 @@ const RoyalSettings = () => {
   const save = async () => {
     setSaving(true);
     try {
-      const body: Record<string, any> = { wheelEnabled: Boolean(form.wheelEnabled), wheelPrizes: prizes, cpRewards, cpRules: form.cpRules ?? "", starRewards, starGiftIds, starRules: form.starRules ?? "" };
+      const body: Record<string, any> = { wheelEnabled: Boolean(form.wheelEnabled), wheelPrizes: prizes, cpRewards, cpRules: form.cpRules ?? "", starRewards, starGiftIds, starRules: form.starRules ?? "", roomCountries };
       for (const f of [...NUMBER_FIELDS, ...TEXT_FIELDS]) body[f.key] = form[f.key] ?? "";
       const res = await apiInstanceFetch.patch("api/admin/royal/settings", body);
       setToast(res?.status ? "success" : "error", res?.message || "Done");
@@ -131,6 +145,77 @@ const RoyalSettings = () => {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="card p-3 shadow-sm mb-4">
+        <h6>Chatroom country tabs</h6>
+        <p className="text-muted small mb-2">
+          Tabs of the chatroom list in the app: <strong>Hot</strong>, <strong>New</strong> and <strong>🌐 Global</strong> are always there, then these countries in this order.
+          A room shows under its country (the owner&apos;s country when it was made; change it in Voice Room → Room list → Revise).
+          Global shows rooms set to Global and rooms of countries without a tab.
+        </p>
+        <table className="table table-sm align-middle mb-2" style={{ maxWidth: 560 }}>
+          <thead>
+            <tr>
+              <th>Flag</th>
+              <th>Country</th>
+              <th>Tab label</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="table-light">
+              <td>🌐</td>
+              <td>Global</td>
+              <td className="small text-muted">always shown</td>
+              <td />
+            </tr>
+            {roomCountries.map((c, i) => (
+              <tr key={c.key}>
+                <td style={{ fontSize: 20 }}>{c.flag}</td>
+                <td>{c.name}</td>
+                <td className="small">{c.flag} {c.code || c.name}</td>
+                <td className="text-end text-nowrap">
+                  {editable && (
+                    <>
+                      <button className="btn btn-sm btn-light border me-1" disabled={i === 0} aria-label={`Move ${c.name} up`}
+                        onClick={() => setRoomCountries(roomCountries.map((x, j) => (j === i - 1 ? roomCountries[i] : j === i ? roomCountries[i - 1] : x)))}>↑</button>
+                      <button className="btn btn-sm btn-light border me-1" disabled={i === roomCountries.length - 1} aria-label={`Move ${c.name} down`}
+                        onClick={() => setRoomCountries(roomCountries.map((x, j) => (j === i + 1 ? roomCountries[i] : j === i ? roomCountries[i + 1] : x)))}>↓</button>
+                      <button className="btn btn-sm btn-outline-danger" aria-label={`Remove ${c.name}`} onClick={() => setRoomCountries(roomCountries.filter((_, j) => j !== i))}>✕</button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {editable && roomCountries.length < 30 && (
+          <div className="d-flex gap-2" style={{ maxWidth: 560 }}>
+            <select className="form-select form-select-sm" aria-label="Country to add" value={addCountry} onChange={(e) => setAddCountry(e.target.value)}>
+              <option value="">Choose a country…</option>
+              {worldCountries
+                .filter((c) => !roomCountries.some((r) => r.key === c.key))
+                .map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.flag} {c.name}
+                  </option>
+                ))}
+            </select>
+            <button
+              className="btn btn-sm btn-outline-secondary text-nowrap"
+              disabled={!addCountry}
+              onClick={() => {
+                const c = worldCountries.find((x) => x.key === addCountry);
+                if (c) setRoomCountries([...roomCountries, c]);
+                setAddCountry("");
+              }}
+            >
+              + Add tab
+            </button>
+          </div>
+        )}
+        <div className="form-text">Saved with &quot;Save settings&quot; below; the app picks it up the next time the chatroom list opens.</div>
       </div>
 
       <div className="card p-3 shadow-sm mb-4">

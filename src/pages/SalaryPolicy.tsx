@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useState } from "react";
 type Level = { level: number; days: number; hours: number; target: number; hostSalary: number; agencySalary: number; bdSalary: number; totalSalary: number };
 type Policy = { _id: string; type: "live" | "audio"; title: string; levels: Level[]; rules: string[]; isActive: boolean };
 type Row = Record<"days" | "hours" | "target" | "hostSalary" | "agencySalary" | "bdSalary", string>;
-type Settings = { crystalsPerDollar: string; coinsPerCrystal: string; minCrystalWithdraw: string; minCrystalTransfer: string; minCrystalRecharge: string; crystalWithdrawFromDay: string; crystalWithdrawTips: string; salaryAutoPay: boolean; withdrawNeedsAgency: boolean };
+type Settings = { crystalsPerDollar: string; coinsPerCrystal: string; sellerCoinsPerCrystal: string; minCrystalWithdraw: string; minCrystalTransfer: string; minCrystalRecharge: string; crystalWithdrawFromDay: string; crystalWithdrawTips: string; salaryAutoPay: boolean; salaryPaysHost: boolean; withdrawNeedsAgency: boolean };
 
 //column colours of the client's poster
 const COLS: { key: keyof Row; label: string; sub: string; color: string }[] = [
@@ -54,7 +54,7 @@ const SalaryPolicy = () => {
       .then(([p, s]: any[]) => {
         if (!p?.status) return setToast("error", p?.message || "Could not load the policy");
         setPolicies(p.data || []);
-        if (s?.status) setSettings({ crystalsPerDollar: String(s.data.crystalsPerDollar), coinsPerCrystal: String(s.data.coinsPerCrystal), minCrystalWithdraw: String(s.data.minCrystalWithdraw), minCrystalTransfer: String(s.data.minCrystalTransfer), minCrystalRecharge: String(s.data.minCrystalRecharge), crystalWithdrawFromDay: String(s.data.crystalWithdrawFromDay), crystalWithdrawTips: s.data.crystalWithdrawTips || "", salaryAutoPay: s.data.salaryAutoPay, withdrawNeedsAgency: s.data.withdrawNeedsAgency !== false });
+        if (s?.status) setSettings({ crystalsPerDollar: String(s.data.crystalsPerDollar), coinsPerCrystal: String(s.data.coinsPerCrystal), sellerCoinsPerCrystal: String(s.data.sellerCoinsPerCrystal ?? 1), minCrystalWithdraw: String(s.data.minCrystalWithdraw), minCrystalTransfer: String(s.data.minCrystalTransfer), minCrystalRecharge: String(s.data.minCrystalRecharge), crystalWithdrawFromDay: String(s.data.crystalWithdrawFromDay), crystalWithdrawTips: s.data.crystalWithdrawTips || "", salaryAutoPay: s.data.salaryAutoPay, salaryPaysHost: s.data.salaryPaysHost === true, withdrawNeedsAgency: s.data.withdrawNeedsAgency !== false });
       })
       .catch((e: any) => setToast("error", e?.message || "Could not load the policy"))
       .finally(() => setLoading(false));
@@ -206,6 +206,9 @@ const SalaryPolicy = () => {
                 <label className="form-label small fw-semibold mb-1">Recharge By Salary: coins per crystal</label>
                 <input className="form-control mb-1" type="number" min={0} step="0.01" value={settings.coinsPerCrystal} onChange={(e) => setSettings({ ...settings, coinsPerCrystal: e.target.value })} disabled={!editable} />
                 <div className="small text-muted mb-2">0 turns Recharge By Salary off.</div>
+                <label className="form-label small fw-semibold mb-1">Withdraw With Super Coins Seller: coins per crystal</label>
+                <input className="form-control mb-1" type="number" min={0} step="0.01" value={settings.sellerCoinsPerCrystal} onChange={(e) => setSettings({ ...settings, sellerCoinsPerCrystal: e.target.value })} disabled={!editable} />
+                <div className="small text-muted mb-2">Crystals a user withdraws to a super coins seller wait in the seller&apos;s app (Records → Received). When the seller accepts, the crystals become this many wallet coins each for the seller; cancel gives the crystals back to the user. 0 stops new seller withdrawals.</div>
                 <label className="form-label small fw-semibold mb-1">Official Withdraw minimum (crystals)</label>
                 <input className="form-control mb-2" type="number" min={1} value={settings.minCrystalWithdraw} onChange={(e) => setSettings({ ...settings, minCrystalWithdraw: e.target.value })} disabled={!editable} />
                 <label className="form-label small fw-semibold mb-1">Seller / agent withdraw minimum (crystals)</label>
@@ -223,10 +226,14 @@ const SalaryPolicy = () => {
                   <span className="form-check-label">Pay last month automatically on the 1st</span>
                 </label>
                 <label className="form-check form-switch small mb-1">
-                  <input type="checkbox" className="form-check-input" checked={settings.withdrawNeedsAgency} onChange={(e) => setSettings({ ...settings, withdrawNeedsAgency: e.target.checked })} disabled={!editable} />
-                  <span className="form-check-label">Withdraw only for agency members</span>
+                  <input type="checkbox" className="form-check-input" checked={settings.salaryPaysHost} onChange={(e) => setSettings({ ...settings, salaryPaysHost: e.target.checked })} disabled={!editable} />
+                  <span className="form-check-label">Also pay the host&apos;s salary from the chart</span>
                 </label>
-                <div className="small text-muted mb-3">When on, the Withdraw button on the app profile shows only after a user creates or joins an agency (guild owner, member or agency host); the server also refuses withdrawals from anyone else. Coin sellers can always withdraw.</div>
+                <div className="small text-muted mb-3">
+                  Every gift gives the receiver the same number of crystals right away (self gifts too), so by default the monthly payout gives the
+                  host nothing more. Agency owners and BDs are always paid their chart salary. Turn this on only if hosts should get the chart salary on top.
+                </div>
+                <div className="small text-muted mb-3">Withdraw is available after a user creates or joins an agency.</div>
                 {editable && <button className="btn btn-primary w-100" disabled={busy} onClick={saveSettings}>{busy ? "Saving…" : "Save"}</button>}
               </div>
             )}

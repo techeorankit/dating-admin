@@ -115,7 +115,7 @@ const SellerWithdraw = () => {
       <Title name="Seller Withdraw" />
       <CrystalTabs active="/SellerWithdraw" />
       <p className="small text-muted mb-3">
-        Hosts withdraw their salary crystals with a super coins seller in the app; the crystals go to the seller. Pay a seller for the crystals they hold here, or handle their
+        Hosts withdraw their salary crystals with a super coins seller in the app; the seller accepts them in Coin Seller → Records → Received and gets wallet coins (rate in Salary Policy), or cancels and the crystals go back. Received counts accepted withdraws. Pay a seller for crystals they hold here, or handle their
         own withdraw request. 1 dollar = {fmt(rate)} crystals.
       </p>
 
